@@ -66,7 +66,7 @@ for ax, goes in zip(axes, (True, False)):
         dot(ax, start, defender=True, alpha=0.25)
         arrow(ax, start, end + 0.55 * way, HER)
         dot(ax, end, defender=True)
-        ax.text(-1.4, 3.1, f"{pace['left_m']:.0f} m away\nat the touch", ha="center", fontsize=9, color=INK, va="bottom")
+        ax.text(-1.9, 3.1, f"{pace['left_m']:.0f} m away\nat the touch", ha="center", fontsize=9, color=INK, va="bottom")
         ax.text(start[0] - 1.2, start[1] + 2.9, "space she left", ha="center", fontsize=9, color=HER)
     else:
         dot(ax, start, defender=True)
@@ -92,9 +92,12 @@ ax.plot([-4, q["short"].iloc[-1]], [0, 0], color=INK, lw=0.9)
 ax.set(xlim=(-4, 13.6), ylim=(-13, 13), yticks=[-10, -5, 0, 5, 10])
 ax.set_ylabel("Played through, go minus hold\n(percentage points)")
 for x, head, body in ((-3.8, "Nearly there", "The attack got through\nless often when she went"), (3.6, "Late", "Neither choice\nclearly wins"),
-                      (8.2, "Too far away", "The WSL line dips where she can't\narrive. A warning, not advice")):
+                      (8.2, "Too far away", "The WSL line dips where she\ncannot arrive. A warning, not advice")):
     ax.text(x, 12.6, head, fontsize=10.5, color=HER, va="top", fontfamily="cmb10")
     ax.text(x, 10.9, body, fontsize=9, color=SOFT, va="top", linespacing=1.25)
+for a, reach in ((ax, (-13, 7.6)), (strip, (-1, 1))):
+    a.plot([3, 3], reach, color=HER, lw=1, ls=(0, (4, 3)), zorder=1)
+ax.text(3.2, -12.4, "3-meter heuristic", fontsize=9, color=HER)
 strip.set(ylim=(-1, 1), yticks=[])
 strip.axvspan(-4, 13.6, color=GRASS, lw=0)
 strip.annotate("", (1.0, 0), (13.2, 0), arrowprops={"arrowstyle": "-|>", "color": HER, "lw": 1.1, "alpha": 0.5, "shrinkA": 0, "shrinkB": 0, "mutation_scale": 11})
@@ -139,6 +142,7 @@ for y, name in ((4.1, "her side"), (-4.1, "the other side")):
         r = side.loc[(f"D1 through on {name}: planned", league)]
         bx.errorbar(r["effect"], y + dy, xerr=[[r["effect"] - r["low"]], [r["high"] - r["effect"]]], fmt="o", ms=7, mec="white", color=color, elinewidth=1.6)
         bx.text(4.6, y + dy, league, fontsize=9.5, color=INK, va="center")
+    bx.text(-9.8, y + 3.3, name, fontsize=9.5, color=HER if name == "her side" else SOFT, va="center")
 bx.axhline(0, color=RULE, lw=1)
 bx.axvline(0, color=INK, lw=0.9)
 bx.set_xlim(-10, 8)
@@ -157,28 +161,28 @@ wald = lambda e, se: (e, e - 1.96 * se, e + 1.96 * se)
 own = lambda r: (r["effect"], r["low"], r["high"])
 h1 = t.loc["H1 in reach: played through"]
 groups = [
-    ("Set in advance", INK, "o", [("Main result", wald(h1["effect"], h1["se"])), ("Boosted trees", wald(h1["doubly_robust"], h1["dr_se"]))]),
-    ("Done other ways", SOFT, "o", [
-        ("Same defender, same receiver", own(who.loc["main result: same defender, same receiver"])),
-        ("Overlap weights", own(weighted.loc["main: overlap-weighted"])),
-        ("Pass time guessed at release", own(defs.loc["Travel time predicted at release"])),
+    ("Planned", INK, "o", [
+        ("Main result", wald(h1["effect"], h1["se"])),
+        ("Boosted trees", wald(h1["doubly_robust"], h1["dr_se"])),
         ("Running speed 4 m/s", wald(*s.loc["Running speed 4 m/s", ["effect", "se"]])),
         ("Running speed 6 m/s", wald(*s.loc["Running speed 6 m/s", ["effect", "se"]])),
-        ("Stricter version", own(defs.loc["RULE: set, possible, movement controls"])),
         ("Within 3 s of the touch", wald(*s.loc["Played through: 10 m within 3 s", ["effect", "se"]]))]),
-    ("Found afterwards", HER, "D", [
+    ("Exploratory", HER, "D", [
+        ("Stricter version", own(defs.loc["RULE: set, possible, movement controls"])),
+        ("Defender and receiver fixed effects", own(who.loc["main result: same defender, same receiver"])),
+        ("Overlap weights", own(weighted.loc["main: overlap-weighted"])),
+        ("Pass time predicted at release", own(defs.loc["Travel time predicted at release"])),
         ("Could get within 3 m", wald(*s.loc["In reach means 3 m or less short", ["effect", "se"]])),
         ("3 to 6 m short, within 3 s", own(more.loc["D3 3 to 6 m short, through within 3 s: planned"]))]),
-    ("Should be near zero", "#c0392b", "X", [
+    ("Planned checks, should be near zero", "#c0392b", "X", [
         ("Ground gained before the pass", wald(*t.loc["Falsification 1: ground gained before the pass", ["effect", "se"]])),
-        ("Defender too far away", wald(*t.loc["Falsification 2: too far away, played through", ["effect", "se"]])),
-        ("The same, before she could arrive", own(who.loc["too far away: through before she could arrive at 5 m/s"]))]),
+        ("Defender too far away", wald(*t.loc["Falsification 2: too far away, played through", ["effect", "se"]]))]),
 ]
-fig, ax = plt.subplots(figsize=(4.7, 3.9))
+fig, ax = plt.subplots(figsize=(4.7, 3.7))
 y, ticks = 0, []
 ax.axvspan(h1["effect"] - 1.96 * h1["se"], h1["effect"] + 1.96 * h1["se"], color=RULE, alpha=0.6, lw=0)
 for title, color, marker, rows in groups:
-    ax.text(-0.62, y, title, transform=ax.get_yaxis_transform(), va="center", fontsize=10.5, color=INK if color == SOFT else color, fontfamily="cmb10")
+    ax.text(-0.66, y, title, transform=ax.get_yaxis_transform(), va="center", fontsize=10.5, color=color, fontfamily="cmb10")
     for name, (e, lo, hi) in rows:
         y -= 1
         ax.errorbar(e, y, xerr=[[e - lo], [hi - e]], fmt=marker, ms=6.5, mec="white", mew=0.8, color=color, elinewidth=1.5, zorder=3)

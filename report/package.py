@@ -33,13 +33,15 @@ def build(target, *extra):
 
 build(pdf)
 # Justified lines get squeezed until words run together when read back, so count from a left-aligned copy.
-# Figure 2's sideways label is read as loose letters, so the count runs slightly high and can differ by about 13 between builds.
+# Figure 3's sideways labels can be read as loose letters, so the count can run slightly high.
 with tempfile.TemporaryDirectory() as tmp:
     (Path(tmp) / "ragged.tex").write_text(r"\AtBeginDocument{\raggedright}")
     build(Path(tmp) / "count.pdf", "-H", str(Path(tmp) / "ragged.tex"))
     text = subprocess.run(["gs", "-q", "-sDEVICE=txtwrite", "-o", "-", str(Path(tmp) / "count.pdf")], capture_output=True,
                           text=True, errors="replace", check=True).stdout
-words = len(re.findall(r"[A-Za-z0-9][\w.,%'’/-]*", text))   # everything on the page: captions, tables, references
+count = lambda t: len(re.findall(r"[A-Za-z0-9][\w.,%'’/-]*", t))
+pictured = count((ROOT / "outputs/figures/go5_tool.txt").read_text(encoding="utf-8"))    # figure 5 is a picture, so its words can't be read back
+words = count(text) + pictured   # everything on the page: captions, tables, figures, references
 glued = [w for w in text.split() if len(w) > 25]
 
 secrets = [l.split("=", 1)[1].strip().strip('"') for l in (ROOT / ".env").read_text().splitlines() if "=" in l]
@@ -81,39 +83,35 @@ rows = {"Adjusted (main result)": lambda l, s: planned("H1 in reach: played thro
         "Ground gained before the pass": lambda l, s: planned("Falsification 1: ground gained before the pass", s),
         "Too far away to arrive": lambda l, s: planned("Falsification 2: too far away, played through", s),
         "Stricter version": lambda l, s: review["definitions"].loc[("RULE: set, possible, movement controls", l)],
-        "Same defender, same receiver": lambda l, s: review["players"].loc[("main result: same defender, same receiver", l)],
         "Could get within 3 m": lambda l, s: review["danger"].loc[("3 m or less: planned", l)]}
+FAR = ("Falsification 2: too far away, played through", "WSL")
 quotes = [f"{name} & " + " & ".join(f"{num(r['effect'])} & {span(r)}" for r in (get("NWSL", "NWSL held out"), get("WSL", "WSL"))) for name, get in rows.items()]
 other, late = review["followups"].loc[("D1 through on the other side: planned", "Both")], review["followups"].loc[("D3 3 to 6 m short, through within 3 s: planned", "Both")]
 her, strict = review["followups"].loc[("D1 through on her side: planned", "Both")], review["followups"].xs("D4 3 m or less, through within 5 s: strict")
-held = pd.read_csv(ROOT / "outputs/tables/review_side_rates.csv").set_index("side")["held"]
 far = pd.read_csv(ROOT / "outputs/tables/review_contrast.csv").set_index(["controls", "check", "league"]).loc[("planned", "close minus too far away", "Both")]
 cut, pace = pd.read_csv(ROOT / "outputs/tables/review_cutoff.csv").iloc[0], pd.read_csv(ROOT / "outputs/tables/review_pace.csv").set_index(["band", "go"]).loc[("3 m or less", True)]
 quotes += [f"other barely moved ({num(other['effect'])} {span(other)})", f"({num(late['effect'])} points {span(late)})",
            f"her side dropped by {-her['effect']:.1f} points [{-her['high']:.1f}, {-her['low']:.1f}]", f"({num(strict.loc['NWSL', 'effect'])} and {num(strict.loc['WSL', 'effect'])})",
            f"from {num(cut['low'])} meters (arriving early) to {cut['high']:.1f}.",
-           f"left the drop at {-review['danger'].loc[('her side: movement and danger in her lane', 'Both'), 'effect']:.1f} points", f"about {pace['speed']:.1f} m/s",
-           f"typically {pace['left_m']:.0f} meters away", f"about {held['her']:.0f} were played through on the defender's own side and {held['other']:.0f} on the other",
+           f"about {pace['speed']:.1f} m/s",
+           f"typically {pace['left_m']:.0f} meters away",
            f"({num(far['effect'])} points {span(far)})", f"similar gap ({num(review['definitions'].loc[('Travel time predicted at release', 'Both'), 'effect'])})"]
 by_second = pd.read_csv(ROOT / "outputs/tables/review_time.csv").set_index(["check", "league", "seconds"])
 alone, ten = by_second.loc[("3 to 6 m", "Both", 5)], [by_second.loc[(g, "Both", 10), "effect"] for g in ("close, 3 m or less", "too far away")]
-same, early = review["players"].loc[("main result: same defender, same receiver", "Both")], review["players"].loc[("too far away: through before she could arrive at 5 m/s", "Both")]
-slow = review["players"].xs("too far away: through before she could arrive at 3 m/s")
+same = review["players"].loc[("main result: same defender, same receiver", "Both")]
 choices = pd.read_csv(ROOT / "outputs/tables/review_choices.csv").groupby("league")
 versions, below, whole = choices.size(), choices["effect"].apply(lambda e: (e < 0).sum()), choices["high"].apply(lambda h: (h < 0).sum())
 apart = pd.read_csv(ROOT / "outputs/tables/review_balance.csv").set_index(["group", "control"]).loc[("main", "toward_aim"), "raw"]
-quotes += [f"shows no gap ({num(alone['effect'])} {span(alone)})", f"by {apart:.1f} standard deviations",
-           f"only with themselves gives {num(same['effect'])} {span(same)}", f"doesn't explain it ({num(review['players'].loc[('too far away: position', 'WSL'), 'effect'])})",
-           f"no sign of a gap ({num(early['effect'])} {span(early)})", f"on only {early['hold_rate']:.0f}% of holds", f"with the WSL at {num(slow.loc['WSL', 'effect'])} {span(slow.loc['WSL'])}",
-           f"nearly arrive ({num(ten[0])}) or was too far away ({num(ten[1])})", f"3-meter result {versions['Both']:,} ways", f"whole interval in {whole['Both']:,}.",
-           f"was below zero in {whole['NWSL']:,}."]
+quotes += [f"there is no gap over five seconds ({num(alone['effect'])} {span(alone)})", f"by {apart:.1f} standard deviations",
+           f"which give {num(same['effect'])} {span(same)}", f"does not explain it ({num(review['players'].loc[('too far away: position', 'WSL'), 'effect'])})",
+           f"nearly arrive ({num(ten[0])}) or was too far away ({num(ten[1])})", f"3-meter result {versions['Both']:,} ways",
+           f"below zero in {whole['Both']:,} versions ({whole['NWSL']:,} for the NWSL alone)", f"show a gap of {num(planned(*FAR)['effect'])} {span(planned(*FAR))}"]
+near = [review["danger"].loc[("3 m or less: planned", l), "effect"] for l in ("NWSL", "WSL")]
+problems += [] if max(near) < -5 else ["the 3-meter gap isn't over 5 points in both leagues"]
 problems += [] if below["Both"] == versions["Both"] else ["the combined 3-meter gap wasn't below zero every time"]
-problems += [] if slow.loc["NWSL", "effect"] > 0 > slow.loc["WSL", "effect"] else ["the leagues don't point opposite ways at 3 m/s"]
-position = [review["players"].loc[(f"main result: {k}", "Both"), "effect"] for k in ("planned", "position")]
-problems += [] if abs(position[0] - position[1]) < 0.1 else ["position does change the main result"]
 raw = [tests.loc[("H1 in reach: played through", s)] for s in ("NWSL held out", "WSL", "All held out")]
-quotes += [f"Raw, no adjustment & {num(raw[0]['raw'])} & & {num(raw[1]['raw'])} & ", f"by {-raw[0]['effect']:.1f} percentage points in the NWSL and {-raw[1]['effect']:.1f} in the WSL, from {raw[2]['hold_rate']:.0f}%",
-           f"from −4.1 to {num(raw[2]['effect'])}. The definitions", f"n {raw[2]['n']:,.0f} passes from {raw[2]['matches']:.0f} NWSL"]
+quotes += [f"Raw, no adjustment & {num(raw[0]['raw'])} & & {num(raw[1]['raw'])} & ", f"{-raw[0]['effect']:.1f} percentage points less often in the NWSL and {-raw[1]['effect']:.1f} points less often in the WSL", f"the attack played through {raw[2]['hold_rate']:.0f}\\% of the time",
+           f"from −4.1 to {num(raw[2]['effect'])}", f"on {raw[2]['n']:,.0f} passes from {raw[2]['matches']:.0f} NWSL"]
 said = re.sub(r"\\textbf{([^}]*)}", r"\1", (REPORT / "report.md").read_text())
 problems += [f"the report doesn't say what the tables say: {q}" for q in quotes if q not in said]
 if problems:
@@ -123,4 +121,4 @@ target = OUT / "csas2027.zip"
 with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
     for name, blob in sources.items():
         z.writestr(zipfile.ZipInfo(f"csas2027/{name}", (2027, 1, 1, 0, 0, 0)), blob, zipfile.ZIP_DEFLATED)
-print(f"{words} words, {len(sources)} files, {target.stat().st_size / 1e6:.1f} MB\n{target}")
+print(f"{words} words ({pictured} of them in figure 5), {len(sources)} files, {target.stat().st_size / 1e6:.1f} MB\n{target}")
