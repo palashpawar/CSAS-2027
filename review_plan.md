@@ -111,3 +111,32 @@ her lane.
 running towards goal, other defenders goal-side in her lane, and the same quickest-runner speed for the whole team. If seeing danger explains the
 pattern, the drop on her side should shrink clearly. Run for the main result, her side and the other side, her lane and elsewhere, the close
 group and the far group. **This is the last analysis. After it I only write up.**
+
+---
+
+# Third addendum, December 29, 2026. Written before running part F
+
+I said part E would be the last analysis. A week later, reading the report again before submitting, I thought two objections still didn't have an
+answer, so I'm adding one more part. It's the same data and the same matches, so it's exploratory like the rest. The newly released match stays closed.
+
+**What I had already seen.** The table from B4, which times the gap second by second. For defenders too far away, both leagues together, there is no gap
+within three seconds of the touch (+2.4, interval -2.4 to +7.2). It opens in the fourth and fifth seconds. But the leagues disagree at three seconds (NWSL +6.3,
+WSL -4.5). And ten seconds after the touch the gap is about the same size at every distance (close -8.5, 3 to 6 m -6.0, too far away -9.0). The report didn't
+say that and has to.
+
+**F1. Who the defender is.** Her position isn't one of the 22 controls. If center backs hold where midfielders go, position could make the main gap and the
+far one. Add her position group (center back, full back, midfield, forward), and then a fixed effect for every defender and every receiver, so each player
+is compared with herself. Main result, 3 m or less, and too far away (position only there, because it's a small group).
+*Rule:* if either version cuts the combined main gap by more than half, or its interval includes zero, that goes in the abstract. If position takes the WSL's far gap to
+less than half, position explains that failure. If not, I say the failure is unexplained and stop.
+
+**F2. Before she could have got there.** The far check was only a warning light because she can still arrive within five seconds. So count only the times the attack got
+through *before* the earliest she could have reached the receiver: meters short divided by 5 m/s, counted from the touch. Again with 3 m/s, closer to how fast
+defenders really closed. By league.
+*Rule:* if the combined interval is below zero, the comparison is biased before she could matter, and the abstract says so. If it includes zero, that
+is not a pass: I give the interval and how often it happened at all, and say what size of bias it could have missed.
+
+**F3. How much does "nearly there" depend on my choices?** Redo the close result for every combination of: going at 1.5, 2 or 2.5 m/s; holding at 0.5 or 1 m/s; running at
+4, 5 or 6 m/s; close meaning 2, 3 or 4 m; 5, 10 or 15 m past the receiver; within 4, 5 or 6 seconds; and planned, movement, or movement and danger controls. That's
+1,458 versions. *Rule:* report how many are below zero, how many have an interval below zero, and the smallest and largest, for each league, whatever they are. They
+share the same matches, so agreement between them isn't confirmation.
