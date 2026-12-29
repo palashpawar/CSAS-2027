@@ -109,3 +109,15 @@ how often it happens can move. I only look for crossings up to ten seconds after
 
 **The rule stays the one in the plan:** if the combined interval is below zero, the comparison is biased before she could matter, and the abstract says so. If it includes
 zero, that is not a pass, and I give the interval and how often it happened.
+
+**After the rerun.** Only those three rows changed. I also reorganized the code that day, and every other table came out the same to six decimals.
+
+| Too far away, through before she could arrive at 3 m/s | Before | After | Changed? |
+|---|---|---|---|
+| NWSL | +4.3 [-1.9, +10.5] | -2.6 [-9.7, +4.5] | Direction; still includes zero |
+| WSL | -6.0 [-13.0, +1.0] | -8.4 [-16.9, +0.1] | Larger; still includes zero |
+| Both | +0.4 [-4.5, +5.3] | -4.8 [-10.3, +0.7] | Direction; still includes zero |
+| How often, when she held (both) | 31% | 46% | |
+
+By the rule, the combined interval includes zero, so the abstract stays as it is and this is not a pass. It is a worse sign than before, though: both leagues now lean the
+way the main result does, before she could have arrived at that speed. That fits the far-defender failure, which is why the report claims an association and not an effect.

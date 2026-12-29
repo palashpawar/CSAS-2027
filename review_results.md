@@ -1,7 +1,7 @@
 # What I found when I challenged my own result (December 22, 2026; part F added December 29)
 
 The plan is in `review_plan.md`; each part of it was committed before it ran. Code: `scripts/11_details.py` (measurements) and
-`scripts/12_review.py` (analysis). Numbers are percentage points, going minus holding, on the 205 test matches, with 95% intervals.
+`scripts/12_review.py` with `csas/review/` (analysis). Numbers are percentage points, going minus holding, on the 205 test matches, with 95% intervals.
 **Everything here came after the main results, so none of it confirms anything.** `analysis_plan.md` and `next_test.md` haven't changed.
 
 All numbers are from the rerun after `corrections.md`, which fixed how the outcome is timed.
@@ -100,12 +100,13 @@ exploratory like the rest.
 | 3 m or less, same defender and same receiver | -6.0 [-8.9, -3.0] | -5.6 [-8.6, -2.6] | -5.7 [-7.9, -3.6] |
 | Too far away, plus her position | -3.7 [-11.3, +3.9] | -10.3 [-18.7, -2.0] | -6.6 [-12.3, -0.9] |
 | Too far away, through before she could arrive at 5 m/s | +1.5 [-2.3, +5.3] | +1.6 [-3.9, +7.1] | +1.3 [-1.8, +4.4] |
-| Too far away, through before she could arrive at 3 m/s | +4.3 [-1.9, +10.5] | -6.0 [-13.0, +1.0] | +0.4 [-4.5, +5.3] |
+| Too far away, through before she could arrive at 3 m/s (corrected) | -2.6 [-9.7, +4.5] | -8.4 [-16.9, +0.1] | -4.8 [-10.3, +0.7] |
 
 - **Who she is doesn't explain the main result.** By my rule, neither version changes the claim.
 - **Position doesn't explain the WSL's far gap.** By my rule, that failure is **unexplained**, and I stopped there.
-- **Before she could arrive: no sign of a gap, but not a pass.** At 5 m/s it happens on only 6% of holds, and the interval allows a bias of up to 1.8 points. At 3 m/s it
-  happens on 31%, the interval is wide, and the leagues point opposite ways.
+- **Before she could arrive: not a pass.** At 5 m/s there is no sign of a gap, but it happens on only 6% of holds, and the interval allows a bias of up to 1.8 points. At 3 m/s it
+  happens on 46%, and both leagues lean the way the main result does. The combined interval includes zero, but it allows a bias of up to 10.3 points. So this check doesn't
+  clear the far group. My first version of the 3 m/s row had an arithmetic mistake that made it look like nothing was there (`corrections.md`, 5).
 - **By ten seconds the gap is about the same at every distance:** close -8.5 [-10.8, -6.2], 3 to 6 m -6.0 [-9.4, -2.6], too far away -9.0 [-14.3, -3.8]. This was already in
   the B4 table and I hadn't reported it. A far defender can have arrived by then, so it may be her, or it may be better moments. I can't tell which.
 - **1,458 versions of the 3 m result.** Both leagues together: below zero in all of them, whole interval below zero in 1,449, from -0.8 to -17.9. NWSL: 1,455 and 1,282, from +0.2 to -17.4.
