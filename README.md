@@ -12,7 +12,9 @@ challenging the main result. Everything under it is exploratory, and `review_res
 ## Check that it works, without the challenge data
 
 You need Python 3.11 or newer. It was tested on 3.11 and 3.14. `requirements.txt` pins the package versions this was tested with. Run everything from this
-folder. On Windows, use `.venv\Scripts\python` wherever it says `.venv/bin/python`.
+folder.
+
+On a Mac or Linux:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -20,13 +22,24 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python tests/test_go_hold.py
 ```
 
-The first takes seconds. It checks small worked cases: the ball getting 10 meters past after 4.9, 5.0, 5.1 and 13 seconds, before and after a turnover,
+On Windows, in PowerShell or Command Prompt:
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python tests\test_outcomes.py
+.venv\Scripts\python tests\test_go_hold.py
+```
+
+The first test takes seconds. It checks small worked cases: the ball getting 10 meters past after 4.9, 5.0, 5.1 and 13 seconds, before and after a turnover,
 on a pass in the air, with missing frames, in both directions, and against a slower calculation written separately.
 
 The second takes about two minutes. It makes up 60 matches in which going has a known effect, only on the defender's own side, and the raw comparison is
 misleading. It runs the full analysis on them and fails unless the known effects come back.
 
 ## Reproduce the results
+
+On Windows, use `copy` for `cp` and `.venv\Scripts\python` for `.venv/bin/python`.
 
 ```bash
 cp .env.example .env                                                      # then add your SkillCorner username and password
