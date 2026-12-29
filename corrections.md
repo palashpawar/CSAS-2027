@@ -89,3 +89,23 @@ the first version. Measured properly it is +4.6 [+0.9, +8.4] there too. So this 
 it before the test if I'd measured it right. The rule only blocks a gap in the *same* direction as the result, and this one points the other way.
 
 `06_go_hold.py` prints both versions of ground gained side by side. The "before" numbers come from the last run of the old code.
+
+# One more correction, December 29, 2026
+
+Written and committed before rerunning anything with the fix.
+
+## 5. When a far defender could have arrived at 3 m/s
+
+**The plan** (part F2 in `review_plan.md`): count only the times the attack got through before the earliest she could have reached the receiver, at 5 m/s and again
+at 3 m/s.
+
+**The code:** took the meters she would still be short after running at *5* m/s during the pass, then divided by the speed. At 5 m/s that is right. At 3 m/s it mixed the
+two speeds, so she "arrived" too early. From 20 m away with a one-second pass it said 5.0 seconds after the touch. The right answer is 17 m left at 3 m/s, or 5.7.
+
+**The fix:** seconds after the touch = distance / speed - the pass's travel time, with the same speed throughout.
+
+**What it can change:** only the three "before she could arrive at 3 m/s" rows. They aren't in the report. The longer window counts more plays, so both the gap and
+how often it happens can move. I only look for crossings up to ten seconds after the touch, so for a defender who needs longer the count stops at ten.
+
+**The rule stays the one in the plan:** if the combined interval is below zero, the comparison is biased before she could matter, and the abstract says so. If it includes
+zero, that is not a pass, and I give the interval and how often it happened.
