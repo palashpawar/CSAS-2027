@@ -1,4 +1,5 @@
 """Lets the scripts import the csas package without installing it."""
+
 import sys
 from pathlib import Path
 

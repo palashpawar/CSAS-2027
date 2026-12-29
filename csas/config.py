@@ -1,4 +1,5 @@
 """Paths and constants shared by every step of the pipeline."""
+
 import os
 from pathlib import Path
 
@@ -7,18 +8,21 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 
-# CSAS_DATA / CSAS_OUTPUTS let the synthetic smoke test run without touching the real folders.
+# CSAS_DATA / CSAS_OUTPUTS let the tests run without touching the real folders.
 DATA = Path(os.environ.get("CSAS_DATA", ROOT / "data"))
-RAW = DATA / "raw"            # one folder per match: dynamic_events.csv, match.json, tracking.jsonl
+RAW = DATA / "raw"  # one folder per match: dynamic_events.csv, match.json, tracking.jsonl(.gz)
 PROCESSED = DATA / "processed"
 OUTPUTS = Path(os.environ.get("CSAS_OUTPUTS", ROOT / "outputs"))
 FIGURES = OUTPUTS / "figures"
-TABLES = OUTPUTS / "tables"   # aggregate tables only (team / player level)
+TABLES = OUTPUTS / "tables"  # league and team summaries only, never single passes
 
-for p in (RAW, PROCESSED, FIGURES, TABLES):
-    p.mkdir(parents=True, exist_ok=True)
+for folder in (RAW, PROCESSED, FIGURES, TABLES):
+    folder.mkdir(parents=True, exist_ok=True)
 
-FPS = 10
+FPS = 10  # tracking frames per second
+WORKERS = min(6, os.cpu_count() or 1)  # processes used at once
+
+# --- The settings below belong to an earlier question I set aside. The report doesn't use them. ---
 
 # On-ball engagement subtypes that are an active decision to press the ball carrier.
 # "other" (jockeying, holding position, contested duels) is containment, not pressing.
@@ -32,7 +36,8 @@ OBE_TYPE_NAMES = {"on_ball_engagement", "defensive_engagement"}
 # 30 s covers throw-ins and most restarts, so presses that force the ball out of play are kept.
 NEXT_PP_MAX_GAP_FRAMES = 30 * FPS
 
-# Regular-season matches per team, to scale per-possession effects to a season (matched on competition name).
+# Regular-season matches per team, to scale per-possession effects to a season (matched on
+# competition name).
 SEASON_MATCHES = {"NWSL": 26, "WSL": 22}
 
 # Minimum sample before a team / player appears in a ranking.

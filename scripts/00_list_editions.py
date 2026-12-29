@@ -1,32 +1,38 @@
-"""List the competition editions this account can access and how many matches each has.
+"""List the competition editions this account can open and how many matches each has.
 
-Usage:
-  .venv/bin/python scripts/00_list_editions.py                    # editions tied to this account
-  .venv/bin/python scripts/00_list_editions.py --search "Super League" WSL
-      searches every edition by name (no account filter) and tries to count matches for each hit
-Prints ids and names only. Pick the NWSL 2025 and FAWSL 2024/25 ids for step 01.
+Usage: .venv/bin/python scripts/00_list_editions.py
+       .venv/bin/python scripts/00_list_editions.py --search "Super League" WSL
+Searches every edition with --search. Prints ids and names only. Step 01 needs the ids for NWSL 2025 and FAWSL 2024/25.
 """
+
 import argparse
 
 import _path  # noqa: F401
 
 from csas import api
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--search", nargs="+", default=None, help="case-insensitive name fragments")
-args = ap.parse_args()
 
-c = api.client()
-if args.search:
-    eds = c.get_competition_editions()
-    terms = [s.lower() for s in args.search]
-    eds = [e for e in eds if any(t in (e.get("name") or "").lower() for t in terms)]
-else:
-    eds = api.competition_editions(c)
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--search", nargs="+", metavar="TEXT", help="parts of the name, any case")
+    searched = parser.parse_args().search
 
-for ed in eds:
-    try:
-        n = f"{len(api.matches(c, ed['id']))} matches"
-    except Exception as e:
-        n = f"no access: {type(e).__name__}"
-    print(f'{ed["id"]:>6}  {ed.get("name")}  ({n})')
+    client = api.client()
+    if searched:
+        editions = [
+            edition
+            for edition in client.get_competition_editions()
+            if any(text.lower() in (edition.get("name") or "").lower() for text in searched)
+        ]
+    else:
+        editions = api.competition_editions(client)
+    for edition in editions:
+        try:
+            size = f"{len(api.matches(client, edition['id']))} matches"
+        except Exception as error:  # the search also finds editions this account can't open
+            size = f"no access: {type(error).__name__}"
+        print(f"{edition['id']:>6}  {edition.get('name')}  ({size})")
+
+
+if __name__ == "__main__":
+    main()

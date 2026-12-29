@@ -1,95 +1,191 @@
-"""Numbers the report quotes that are not in the planned tables. Parts 1, 3 and 4 were added AFTER the
-held-out results were seen, so they are exploratory.
+"""Numbers the report quotes that are not in the planned tables. Parts 1, 3 and 4 were added AFTER
+the test results were seen, so they are exploratory.
 
-Usage: .venv/bin/python scripts/09_after_the_fact.py   (after 06; prints aggregates only)
+Usage: .venv/bin/python scripts/09_after_the_fact.py   (after 06; prints league summaries only)
 """
+
 import numpy as np
 import pandas as pd
 
 import _path  # noqa: F401
 
-from csas import effects as E, measure
+from csas import measure
+from csas.decisions import (
+    FAR_GAP,
+    GAP,
+    LEAGUES,
+    REACH,
+    decisions,
+    far_group,
+    in_reach,
+    test_matches,
+)
+from csas.effects import (
+    CONTROLS,
+    NORMAL_95,
+    describe,
+    difference,
+    effect,
+    planned_controls,
+    standardized,
+)
 
-d0 = measure.load(measure.PASSES)
-d0 = d0[d0["split"] != "NWSL exploration"]
-q = E.decisions(d0)
-out, q = q[q["short"] > E.REACH], q[q["short"] <= E.REACH]
-ci = lambda t: f"{t[0]:+.1f} [{t[0] - 1.96 * t[1]:+.1f}, {t[0] + 1.96 * t[1]:+.1f}]"
-
-print("1. Does ground gained before the pass explain the main result? (passes where it is known)")
-known = q[q["gained_before"].notna()]
-for name, k in [("NWSL", known[known["split"] == "NWSL held out"]), ("WSL", known[known["split"] == "WSL"]), ("both", known)]:
-    X = E.context(k)
-    earlier = k.assign(go=k["gained_before"].astype(bool))
-    print(f"   {name}: n {len(k)}, as planned {ci(E.effect(k, 'through'))}, with it as a control "
-          f"{ci(E.effect(k, 'through', X.assign(gained=k['gained_before'].astype(float))))}; "
-          f"earlier gain on later played through {ci(E.effect(earlier, 'through'))}")
-
-leagues = (q[q["split"] == s] for s in ("NWSL held out", "WSL"))
-print(f"   NWSL minus WSL: {ci(E.difference(*leagues, 'through'))}")
-
-print("2. Describing the cases")
-every = E.decisions(d0, still=99)
-every = every[every["short"] <= E.REACH]
-for lo in (2, 3):
-    print(f"   already closing at {lo} m/s or more: {100 * every.loc[every['momentum'] >= lo, 'go'].mean():.0f}% go")
-print(f"   uncommitted, in reach: {100 * q['go'].mean():.0f}% go; median flight {q['flight'].median():.1f} s, gap {q['gap'].median():.0f} m")
-passes = d0[d0["gap"].between(*E.GAP) & d0["on_camera"]]
-print(f"   aim to real receiving point, median {np.hypot(passes['aim_x'] - passes['spot_x'], passes['aim_y'] - passes['spot_y']).median():.1f} m; on camera {100 * d0['on_camera'].mean():.0f}%")
-holds = q[~q["go"]]
-tm = q.groupby(["match_id", "def_team_id"]).ngroups
-print(f"   holds in reach per team per match {len(holds) / tm:.0f}, of which played through {holds['through'].sum() / tm:.1f}")
-near = holds[holds["short"] <= 3]
-print(f"   holds with 3 m or less to go {len(near) / tm:.0f}, of which played through {near['through'].sum() / tm:.1f}")
-
-print("3. How strong would something unmeasured have to be? (Cinelli & Hazlett 2020, all held-out, in reach)")
-LABEL = {"gap": "distance", "flight": "travel time", "momentum": "already moving", "team_push": "team already pressing", "aim_x": "pitch position"}
+LABELS = {
+    "gap": "distance",
+    "flight": "travel time",
+    "momentum": "already moving",
+    "team_push": "team already pressing",
+    "aim_x": "pitch position",
+}
 
 
-def rss(y, Z):
-    return ((y - Z @ np.linalg.lstsq(Z, y, rcond=None)[0]) ** 2).sum()
+def ground_gained(reach: pd.DataFrame) -> None:
+    print(
+        "1. Does ground gained before the pass explain the main result? (passes where it is known)"
+    )
+    known = reach[reach["gained_before"].notna()]
+    for league, splits in LEAGUES.items():
+        passes = known[known["split"].isin(splits)]
+        gained = passes["gained_before"]
+        with_it = planned_controls(passes).assign(gained=gained.astype(float))
+        as_treatment = passes.assign(go=gained.astype(bool))
+        print(
+            f"   {league}: n {len(passes)}, as planned {describe(*effect(passes, 'through'))}, "
+            f"with it as a control {describe(*effect(passes, 'through', with_it))}; "
+            f"earlier gain on later played through {describe(*effect(as_treatment, 'through'))}"
+        )
+    leagues = (reach[reach["split"].isin(LEAGUES[league])] for league in ("NWSL", "WSL"))
+    print(f"   NWSL minus WSL: {describe(*difference(*leagues, 'through'))}")
 
 
-def hidden_factor(k):
-    """What the main estimate becomes if a hidden factor were as strong as each control, and twice and three times that."""
-    X = E.context(k)
-    X = ((X - X.mean()) / X.std()).assign(const=1.0)
-    y, t, XX = 100 * k["through"].to_numpy(float), k["go"].to_numpy(float), X.to_numpy()
-    est, se = E.effect(k, "through")
-    dof = len(k) - XX.shape[1] - 1
-    full_y, full_t = rss(y, np.column_stack([t, XX])), rss(t, XX)
-    f = abs(est) * np.sqrt(full_t / full_y)                       # partial f of going with the outcome
-    rv = (np.sqrt(f ** 4 + 4 * f ** 2) - f ** 2) / 2
+def describe_cases(passes: pd.DataFrame, reach: pd.DataFrame) -> None:
+    print("2. Describing the cases")
+    any_momentum = in_reach(decisions(passes, still=np.inf))
+    for speed in (2, 3):
+        moving = any_momentum[any_momentum["momentum"] >= speed]
+        print(f"   already closing at {speed} m/s or more: {100 * moving['go'].mean():.0f}% go")
+    print(
+        f"   uncommitted, in reach: {100 * reach['go'].mean():.0f}% go; "
+        f"median flight {reach['flight'].median():.1f} s, gap {reach['gap'].median():.0f} m"
+    )
+    seen = passes[passes["gap"].between(*GAP) & passes["on_camera"]]
+    miss = np.hypot(seen["aim_x"] - seen["spot_x"], seen["aim_y"] - seen["spot_y"])
+    print(
+        f"   aim to real receiving point, median {miss.median():.1f} m; "
+        f"on camera {100 * passes['on_camera'].mean():.0f}%"
+    )
+    team_matches = reach.groupby(["match_id", "def_team_id"]).ngroups
+    held = reach[~reach["go"]]
+    for label, group in (("in reach", held), ("with 3 m or less to go", in_reach(held, 3))):
+        print(
+            f"   holds {label} per team per match {len(group) / team_matches:.0f}, "
+            f"of which played through {group['through'].sum() / team_matches:.1f}"
+        )
+
+
+def squared_error(outcome: np.ndarray, predictors: np.ndarray) -> float:
+    fitted = predictors @ np.linalg.lstsq(predictors, outcome, rcond=None)[0]
+    return ((outcome - fitted) ** 2).sum()
+
+
+def without_control(controls: pd.DataFrame, name: str) -> pd.DataFrame:
+    """The controls less this one and everything computed from it."""
+    drop = [name, f"{name}_sq"]
+    if name in ("gap", "flight"):
+        drop.append("gap_x_flight")
+    return controls.drop(columns=drop, errors="ignore")
+
+
+def hidden_factor(passes: pd.DataFrame) -> tuple[float, float, pd.DataFrame]:
+    """How strong an unmeasured factor would have to be (Cinelli & Hazlett 2020).
+
+    Returns the main estimate, the share of the rest of going and of the outcome that a hidden
+    factor would need to explain to erase it, and what is left of the estimate if a hidden factor
+    were one, two or three times as strong as each control.
+    """
+    controls = standardized(planned_controls(passes)).assign(constant=1.0)
+    outcome, went = 100 * passes["through"].to_numpy(float), passes["go"].to_numpy(float)
+    estimate, se = effect(passes, "through")
+    freedom = len(passes) - controls.shape[1] - 1
+    outcome_error = squared_error(outcome, np.column_stack([went, controls]))
+    went_error = squared_error(went, controls.to_numpy())
+    partial_f = abs(estimate) * np.sqrt(went_error / outcome_error)
+    needed = (np.sqrt(partial_f**4 + 4 * partial_f**2) - partial_f**2) / 2
     rows = []
-    for c in E.CONTEXT:
-        rest = X.drop(columns=[c] + [s for s in (c + "_sq", "gap_x_flight") if s in X and (s != "gap_x_flight" or c in ("gap", "flight"))]).to_numpy()
-        rt = 1 - full_t / rss(t, rest)                            # share of going the control explains, given the rest
-        ry = 1 - full_y / rss(y, np.column_stack([t, rest]))      # share of the outcome, given going and the rest
+    for name in CONTROLS:
+        rest = without_control(controls, name).to_numpy()
+        # Share of going, and of the outcome given going, that this control explains beyond the
+        # rest.
+        r2_went = 1 - went_error / squared_error(went, rest)
+        r2_outcome = 1 - outcome_error / squared_error(outcome, np.column_stack([went, rest]))
         for times in (1, 2, 3):
-            dz = times * rt / (1 - rt)
-            zx = times * rt ** 2 / ((1 - times * rt) * (1 - rt))
-            yz = ((np.sqrt(times) + np.sqrt(zx)) / np.sqrt(1 - zx)) ** 2 * ry / (1 - ry)
-            bias = np.sqrt(yz * dz / (1 - dz)) * np.sqrt(full_y / full_t)
-            rows.append({"control": LABEL.get(c, c), "times": times, "going": rt, "outcome": ry, "left": est + bias,
-                         "high": est + bias + 1.96 * se * np.sqrt((1 - yz) / (1 - dz) * dof / (dof - 1))})
-    return est, rv, pd.DataFrame(rows)
+            hidden_went = times * r2_went / (1 - r2_went)
+            overlap = times * r2_went**2 / ((1 - times * r2_went) * (1 - r2_went))
+            hidden_outcome = (
+                ((np.sqrt(times) + np.sqrt(overlap)) / np.sqrt(1 - overlap)) ** 2
+                * r2_outcome
+                / (1 - r2_outcome)
+            )
+            bias = np.sqrt(hidden_outcome * hidden_went / (1 - hidden_went))
+            left = estimate + bias * np.sqrt(outcome_error / went_error)
+            wider = np.sqrt((1 - hidden_outcome) / (1 - hidden_went) * freedom / (freedom - 1))
+            rows.append(
+                {
+                    "control": LABELS.get(name, name),
+                    "times": times,
+                    "going": r2_went,
+                    "outcome": r2_outcome,
+                    "left": left,
+                    "high": left + NORMAL_95 * se * wider,
+                }
+            )
+    return estimate, needed, pd.DataFrame(rows)
 
 
-est, rv, table = hidden_factor(q)
-print(f"   to erase {est:+.1f} points it would need to explain {100 * rv:.1f}% of what's left in both going and being played through")
-top = table[table["times"] == 1].sort_values("left", ascending=False).head(6)
-print((top.assign(going=100 * top["going"], outcome=100 * top["outcome"]).round(2)).to_string(index=False))
-worst = top["control"].iloc[0]
-print(table[table["control"] == worst][["control", "times", "left", "high"]].round(2).to_string(index=False))
+def hidden_factors(reach: pd.DataFrame) -> None:
+    print("3. How strong would something unmeasured have to be? (both leagues, in reach)")
+    estimate, needed, table = hidden_factor(reach)
+    print(
+        f"   to erase {estimate:+.1f} points it would need to explain "
+        f"{100 * needed:.1f}% of what's "
+        "left in both going and being played through"
+    )
+    strongest = table[table["times"] == 1].nlargest(6, "left")
+    percent = {column: 100 * strongest[column] for column in ("going", "outcome")}
+    print(strongest.assign(**percent).round(2).to_string(index=False))
+    first = table[table["control"] == strongest["control"].iloc[0]]
+    print(first[["control", "times", "left", "high"]].round(2).to_string(index=False))
 
-print("4. Is anyone in both the far group and the in-reach group?")
-wide = E.decisions(d0, gap=E.FAR[:2])
-far = wide[wide["short"] > E.FAR[2]]                              # the planned check: 16 to 35 m away AND more than 8 m short
-assert far.index.intersection(q.index).empty, "a pass is in both groups"
-for name, ours in (("NWSL", ["NWSL held out"]), ("WSL", ["WSL"]), ("both", ["NWSL held out", "WSL"])):
-    w, k = wide[wide["split"].isin(ours)], far[far["split"].isin(ours)]
-    print(f"   {name}: {len(w)} were 16 to 35 m away, {(w['short'] <= E.REACH).sum()} of them could get within 6 m; the 8 m rule leaves {len(k)}, "
-          f"{(k['short'] <= E.REACH).sum()} of them within 6 m. As planned {ci(E.effect(k, 'through'))}")
-    for speed in (6, 7, 8):                                       # leave out anyone who could get within 6 m by running faster
-        v = k[k["gap"] - speed * k["flight"] > E.REACH]
-        print(f"      also out of reach at {speed} m/s: {len(v)} left ({v['go'].sum()} went), {ci(E.effect(v, 'through'))}")
+
+def far_overlap(passes: pd.DataFrame, reach: pd.DataFrame) -> None:
+    print("4. Is anyone in both the far group and the in-reach group?")
+    wide, far = decisions(passes, gap=FAR_GAP), far_group(passes)
+    if not far.index.intersection(reach.index).empty:
+        raise ValueError("a pass is in both groups")
+    for league, splits in LEAGUES.items():
+        all_far, planned = (group[group["split"].isin(splits)] for group in (wide, far))
+        print(
+            f"   {league}: {len(all_far)} were 16 to 35 m away, "
+            f"{len(in_reach(all_far))} of them could "
+            f"get within 6 m; the 8 m rule leaves {len(planned)}, {len(in_reach(planned))} of them "
+            f"within 6 m. As planned {describe(*effect(planned, 'through'))}"
+        )
+        for speed in (6, 7, 8):  # leave out anyone who could get within 6 m by running faster
+            beyond = planned[planned["gap"] - speed * planned["flight"] > REACH]
+            print(
+                f"      also out of reach at {speed} m/s: {len(beyond)} left "
+                f"({beyond['go'].sum()} went), {describe(*effect(beyond, 'through'))}"
+            )
+
+
+def main() -> None:
+    passes = test_matches(measure.load(measure.PASSES))
+    reach = in_reach(decisions(passes))
+    ground_gained(reach)
+    describe_cases(passes, reach)
+    hidden_factors(reach)
+    far_overlap(passes, reach)
+
+
+if __name__ == "__main__":
+    main()

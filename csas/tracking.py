@@ -1,80 +1,116 @@
-"""Read SkillCorner tracking: which player is on which team, and where everyone is at chosen frames."""
+"""Read SkillCorner tracking: who plays for which team, and where everyone is at chosen frames."""
+
 import gzip
 import json
+import re
+from collections.abc import Collection, Iterator
+from functools import lru_cache
+from pathlib import Path
+from typing import TextIO
+
+import numpy as np
 
 from .config import RAW
 
+FRAME_NUMBER = re.compile(r'\s*\{\s*"frame":\s*(\d+)')
+CHUNK_CHARACTERS = 1 << 20
 
-def tracking_file(match_id: int):
+
+def tracking_file(match_id: int) -> Path | None:
     """The match's tracking file, plain or gzipped, or None."""
-    return next((p for p in (RAW / str(match_id) / n for n in ("tracking.jsonl", "tracking.jsonl.gz")) if p.exists()), None)
+    for name in ("tracking.jsonl", "tracking.jsonl.gz"):
+        path = RAW / str(match_id) / name
+        if path.exists():
+            return path
+    return None
 
 
-def player_teams(match_id: int) -> dict:
-    m = json.loads((RAW / str(match_id) / "match.json").read_text())
-    return {p["id"]: p["team_id"] for p in m.get("players", [])}
+@lru_cache(maxsize=8)
+def match_players(match_id: int) -> list[dict]:
+    """The players listed in match.json."""
+    sheet = json.loads((RAW / str(match_id) / "match.json").read_text(encoding="utf-8"))
+    return sheet.get("players", [])
 
 
-def goalkeepers(match_id: int) -> set:
-    m = json.loads((RAW / str(match_id) / "match.json").read_text())
-    return {p["id"] for p in m.get("players", []) if (p.get("player_role") or {}).get("acronym") == "GK"}
+def player_teams(match_id: int) -> dict[int, int]:
+    """Player id -> team id."""
+    return {player["id"]: player["team_id"] for player in match_players(match_id)}
 
 
-def _frame_record(rec: dict) -> dict:
-    ball = rec.get("ball_data") or {}
+def goalkeepers(match_id: int) -> set[int]:
+    """The ids of both teams' goalkeepers."""
     return {
-        "ball": (ball.get("x"), ball.get("y")),
-        "players": {p["player_id"]: (p["x"], p["y"]) for p in rec.get("player_data", [])
-                    if p.get("x") is not None},
-        "on_camera": {p["player_id"] for p in rec.get("player_data", []) if p.get("is_detected")},
+        player["id"]
+        for player in match_players(match_id)
+        if (player.get("player_role") or {}).get("acronym") == "GK"
     }
 
 
-def _leading_int(s: str):
-    s = s.lstrip()
-    n = len(s) - len(s.lstrip("0123456789"))
-    return int(s[:n]) if n else None
+def read_frames(path: Path, wanted: Collection[int]) -> dict[int, dict]:
+    """Frame number -> {"ball": (x, y), "players": {player id: (x, y)}, "on_camera": {player ids}}.
 
-
-def read_frames(path, wanted: set) -> dict:
-    """frame -> {"ball": (x, y), "players": {player_id: (x, y)}} for the wanted frames only.
-
-    Handles both layouts: true JSON Lines (one frame per line), and the indented JSON array the
-    SkillCorner client writes when it saves a jsonl response (each frame opens with a "  {" line,
-    "frame" is its first key, and it closes with "  }" or "  },"). Unwanted frames are skipped
-    without being parsed, so a 140 MB match file streams in seconds and never sits in memory whole.
+    Handles both layouts SkillCorner files come in: one frame per line, and an indented JSON array.
+    Frames that aren't wanted are skipped before parsing, and the file is never in memory whole.
     """
-    out = {}
-    with gzip.open(path, "rt") if str(path).endswith(".gz") else open(path) as fh:
-        first = fh.readline()
-        fh.seek(0)
-        if first.strip() == "[":
-            buf, skip = None, False
-            for line in fh:
-                if line.startswith("  {"):
-                    buf, skip = [line], False
-                elif buf is None:
-                    continue
-                elif line.startswith("  }"):
-                    if not skip:
-                        buf.append("}")
-                        rec = json.loads("".join(buf))
-                        if rec.get("frame") in wanted:
-                            out[rec["frame"]] = _frame_record(rec)
-                    buf = None
-                elif not skip:
-                    if line.startswith('    "frame":') and _leading_int(line[12:]) not in wanted:
-                        skip, buf = True, []
-                    else:
-                        buf.append(line)
-            return out
-
-        for line in fh:
-            # Cheap pre-filter on the frame number before full JSON parsing.
-            i = line.find('"frame":', 0, 40)
-            if i >= 0 and _leading_int(line[i + 8:]) not in wanted:
+    frames = {}
+    open_file = gzip.open if str(path).endswith(".gz") else open
+    with open_file(path, "rt", encoding="utf-8") as handle:
+        is_array = handle.readline().strip() == "["
+        handle.seek(0)
+        for text in _array_items(handle) if is_array else handle:
+            number = FRAME_NUMBER.match(text)
+            if number and int(number[1]) not in wanted:
                 continue
-            rec = json.loads(line)
-            if rec.get("frame") in wanted:
-                out[rec["frame"]] = _frame_record(rec)
-    return out
+            record = json.loads(text)
+            if record.get("frame") in wanted:
+                frames[record["frame"]] = _positions(record)
+    return frames
+
+
+def _array_items(handle: TextIO) -> Iterator[str]:
+    """The text of each frame in an indented array. Only a frame's own brace is indented by two."""
+    rest = ""
+    while chunk := handle.read(CHUNK_CHARACTERS):
+        *items, rest = (rest + chunk).split("\n  }")
+        for item in items:
+            yield item[item.index("{") :] + "}"
+
+
+def _positions(record: dict) -> dict:
+    ball, players = record.get("ball_data") or {}, record.get("player_data", [])
+    return {
+        "ball": (ball.get("x"), ball.get("y")),
+        "players": {p["player_id"]: (p["x"], p["y"]) for p in players if p.get("x") is not None},
+        "on_camera": {p["player_id"] for p in players if p.get("is_detected")},
+    }
+
+
+def attack_sign(attacking_side: str) -> float:
+    """Multiply raw coordinates by this so that the attack always goes towards +x."""
+    return 1.0 if attacking_side == "left_to_right" else -1.0
+
+
+def distance(points: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """Meters from each (x, y) point to the target."""
+    return np.hypot(*(points - target).T)
+
+
+def outfield_defenders(
+    moments: list[dict], team_id: int, teams: dict[int, int], keepers: set[int]
+) -> list[int]:
+    """Players of this team, goalkeeper left out, who are tracked before release, at release and at
+    the touch. Each moment maps player ids to positions."""
+    before, release, touch = moments
+    return [
+        player
+        for player in release
+        if teams.get(player) == team_id
+        and player not in keepers
+        and player in before
+        and player in touch
+    ]
+
+
+def positions(moment: dict, players: list[int], sign: float) -> np.ndarray:
+    """One (x, y) row per player, with the attack going towards +x."""
+    return np.array([moment[player] for player in players]) * sign

@@ -1,90 +1,174 @@
-"""The decision studied in the report: a pass is on its way to an opponent. Does the nearest defender close them down
-while the ball travels, or hold?
+"""The decision studied in the report: a pass is on its way to an opponent. Does the nearest
+defender close them down while the ball travels, or hold?
 
-One row per completed open-play pass. The clock has two ticks, both from the event data: `release` (the passer's
-possession ends) and `touch` (the receiver's begins). Context is measured at release or in the half-second before it.
-The decision is what the defender does between the two ticks. Outcomes (csas/outcomes.py) count only from the touch.
-Coordinates are flipped so the team in possession attacks towards +x, matching the event data.
-"""
+One row per completed open-play pass. The clock has two ticks, both from the event data: `release`
+(the passer's possession ends) and `touch` (the receiver's begins). Context is measured at release
+or in the half-second before it. The decision is what the defender does between the two ticks.
+Outcomes (csas/outcomes.py) count only from the touch. Coordinates are flipped so the attack goes
+towards +x."""
+
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
 from .config import FPS
-from .tracking import goalkeepers, player_teams
+from .tracking import (
+    attack_sign,
+    distance,
+    goalkeepers,
+    outfield_defenders,
+    player_teams,
+    positions,
+)
+
+BEFORE_S = 0.5  # speeds at release are measured over this long
+BEFORE_FRAMES = int(BEFORE_S * FPS)
+CLOSE_TEAMMATE_M = 10
 
 
-def completed_passes(pp: pd.DataFrame) -> pd.DataFrame:
-    """Open-play passes whose intended receiver has the next possession, 0.5 to 3 s after release."""
-    p = pp.sort_values(["match_id", "period", "frame_start"])
-    nxt = p.groupby(["match_id", "period"])[["frame_start", "player_id", "start_type"]].shift(-1)
-    p = p.assign(release=p["frame_end"], touch=nxt["frame_start"], receiver_id=nxt["player_id"])
-    p["flight"] = (p["touch"] - p["release"]) / FPS
-    won_ball = p["team_id"].ne(p.groupby(["match_id", "period"])["team_id"].shift())
-    spell = won_ball.cumsum()
-    p["since_regain"] = (p["release"] - p.groupby(spell)["frame_start"].transform("first")) / FPS
-    p["lead"] = p["team_score"] - p["opponent_team_score"]
-    # The first version of ground gained before the pass, kept for comparison (corrections.md, 2). x0 is where the possession
-    # running 5 s before release had started, which can be well before that. outcomes.gained_before replaces it.
-    earlier = pd.merge_asof(p.assign(t=p["release"] - 5 * FPS, spell=spell).sort_values("t"),
-                            p.assign(t=p["frame_start"], spell=spell, x0=p["x_start"])[["t", "match_id", "period", "spell", "x0"]].sort_values("t"),
-                            on="t", by=["match_id", "period", "spell"])
-    p = p.merge(earlier[["match_id", "event_id", "x0"]], on=["match_id", "event_id"], how="left")
-    p["gained_before_old"] = np.where(p["x0"].isna(), np.nan, p["x_end"] - p["x0"] >= 10)
-    keep = (p["end_type"].eq("pass") & p["pass_outcome"].eq("successful") & (p["receiver_id"] == p["player_targeted_id"])
-            & p["flight"].between(0.5, 3) & p["team_in_possession_phase_type"].ne("set_play"))
-    return p[keep].astype({"touch": int, "release": int})
+def completed_passes(possessions: pd.DataFrame) -> pd.DataFrame:
+    """Open-play passes that the intended receiver controls next, 0.5 to 3 s after release."""
+    half = ["match_id", "period"]
+    plays = possessions.sort_values([*half, "frame_start"])
+    following = plays.groupby(half)[["frame_start", "player_id"]].shift(-1)
+    plays = plays.assign(
+        release=plays["frame_end"],
+        touch=following["frame_start"],
+        receiver_id=following["player_id"],
+    )
+    plays["flight"] = (plays["touch"] - plays["release"]) / FPS
+    won_ball = plays["team_id"].ne(plays.groupby(half)["team_id"].shift())
+    spell = won_ball.cumsum()  # an unbroken run of possessions by one team
+    spell_start = plays.groupby(spell)["frame_start"].transform("first")
+    plays["since_regain"] = (plays["release"] - spell_start) / FPS
+    plays["lead"] = plays["team_score"] - plays["opponent_team_score"]
+    plays = _add_first_gained_before(plays, spell)
+    keep = (
+        plays["end_type"].eq("pass")
+        & plays["pass_outcome"].eq("successful")
+        & (plays["receiver_id"] == plays["player_targeted_id"])
+        & plays["flight"].between(0.5, 3)
+        & plays["team_in_possession_phase_type"].ne("set_play")
+    )
+    return plays[keep].astype({"touch": int, "release": int})
 
 
-def approaches(m: pd.DataFrame, match_id: int, frames: dict) -> pd.DataFrame:
-    """Context and decision of the defender nearest to the receiver at release, for the passes m of one match.
+def _add_first_gained_before(plays: pd.DataFrame, spell: pd.Series) -> pd.DataFrame:
+    """The first version of ground gained before the pass, kept for comparison (corrections.md, 2).
 
-    aim          where the receiver is heading: their position at release carried on at their speed for the flight.
-                 Known at release, so unlike the actual receiving point it cannot be a response to the defender
-    gap          metres from the defender to the aim; aim_x, aim_y = the aim; pass_len = passer to aim
-    rate         the decision: metres per second made up towards the aim while the ball travels
+    x0 is where the possession running 5 s before release had started, which can be well before
+    that. outcomes.gained_before replaces it.
+    """
+    same = ["match_id", "period", "spell"]
+    earlier = plays.assign(moment=plays["release"] - 5 * FPS, spell=spell)
+    started = plays.assign(moment=plays["frame_start"], spell=spell, x0=plays["x_start"])
+    matched = pd.merge_asof(
+        earlier.sort_values("moment"),
+        started[["moment", *same, "x0"]].sort_values("moment"),
+        on="moment",
+        by=same,
+    )
+    key = ["match_id", "event_id"]
+    plays = plays.merge(matched[[*key, "x0"]], on=key, how="left")
+    gained = plays["x_end"] - plays["x0"] >= 10
+    return plays.assign(gained_before_old=np.where(plays["x0"].isna(), np.nan, gained))
+
+
+def approaches(passes: pd.DataFrame, match_id: int, frames: dict[int, dict]) -> pd.DataFrame:
+    """Context and decision of the defender nearest to the receiver at release, for one match.
+
+    Passes are skipped when a frame, the passer, the receiver or enough defenders aren't tracked.
+
+    aim          where the receiver is heading: their position at release carried on at their speed
+                 for the flight. Known at release, so unlike the actual receiving point it cannot be
+                 a response to the defender. aim_x, aim_y are its coordinates
+    gap          meters from the defender to the aim; gap2: from the second-nearest to the receiver
+    pass_len     meters from the passer to the aim
+    rate         the decision: meters per second made up towards the aim while the ball travels
     spot_*       the same measured to the actual receiving point, for a sensitivity check only
     momentum     m/s the defender was already moving towards the receiver before release
-    team_push    the same for the average of the other outfield defenders: is the whole team already pressing?
-    others_rate  metres per second the next two defenders make up during the flight (co-movement, not context)
-    block_x      average position of the outfield defenders; cover = how many of the others are goal-side
+    team_push    the same, averaged over the other outfield defenders: is the team already pressing?
+    others_rate  m/s the next two defenders make up during the flight (co-movement, not context)
+    block_x      average position of the outfield defenders; cover: how many others are goal-side
     goal_side    the defender starts between the receiver and their own goal line
-    mark_dist    distance from the defender to the nearest other attacker: who is left if they go
-    on_camera    both players were seen on the broadcast at release and at the touch, not filled in by the tracker
-    mates10      attackers within 10 m of the receiver; receiver_vx = the receiver's speed towards goal
+    mark_dist    meters from the defender to the nearest other attacker: who is left if they go
+    mates10      attackers within 10 m of the receiver; receiver_vx: the receiver's speed to goal
+    on_camera    defender and receiver were both seen on the broadcast at release and at the touch,
+                 not filled in by the tracker
     """
-    teams, gks = player_teams(match_id), goalkeepers(match_id)
+    teams, keepers = player_teams(match_id), goalkeepers(match_id)
     rows = []
-    for r in m.itertuples(index=False):
-        F = [frames.get(f) for f in (r.release - 5, r.release, r.touch)]
-        if any(f is None for f in F):
+    for play in passes.itertuples(index=False):
+        moments = (play.release - BEFORE_FRAMES, play.release, play.touch)
+        records = [frames.get(frame) for frame in moments]
+        if any(record is None for record in records):
             continue
-        before, now, touch = (f["players"] for f in F)
-        if any(r.receiver_id not in f for f in (before, now, touch)) or r.player_id not in now:
+        tracked = [record["players"] for record in records]
+        if any(play.receiver_id not in moment for moment in tracked):
             continue
-        defs = [p for p in now if teams.get(p) == r.def_team_id and p not in gks and p in before and p in touch]
-        if len(defs) < 3:
+        if play.player_id not in tracked[1]:
             continue
-        s = 1.0 if r.attacking_side == "left_to_right" else -1.0
-        W, N, T = (np.array([f[p] for p in defs]) * s for f in (before, now, touch))
-        R0, R, spot = (np.array(f[r.receiver_id]) * s for f in (before, now, touch))
-        i = np.argsort(np.hypot(*(N - R).T))[:3]          # nearest three to the receiver at release
-        aim = R + (R - R0) / 0.5 * r.flight
-        towards = (R - N) / np.maximum(np.hypot(*(R - N).T), 1e-6)[:, None]
-        push = ((N - W) * towards).sum(axis=1) / 0.5
-        gap, spot_gap = np.hypot(*(N - aim).T), np.hypot(*(N - spot).T)
-        rate = (gap - np.hypot(*(T - aim).T)) / r.flight
-        spot_rate = (spot_gap - np.hypot(*(T - spot).T)) / r.flight
-        mates = np.array([now[p] for p in now if teams.get(p) == r.team_id and p != r.receiver_id]) * s
-        rest = np.delete(np.arange(len(defs)), i[0])
-        rows.append({
-            "match_id": match_id, "event_id": r.event_id, "defender_id": defs[i[0]],
-            "gap": gap[i[0]], "spot_gap": spot_gap[i[0]], "spot_rate": spot_rate[i[0]], "rate": rate[i[0]], "others_rate": rate[i[1:]].mean(),
-            "gap2": np.hypot(*(N[i[1]] - R)), "momentum": push[i[0]], "team_push": push[rest].mean(),
-            "block_x": N[:, 0].mean(), "cover": int((N[rest, 0] > R[0]).sum()), "goal_side": bool(N[i[0], 0] > R[0]),
-            "mark_dist": np.hypot(*(mates - N[i[0]]).T).min() if len(mates) else np.nan,
-            "mates10": int((np.hypot(*(mates - R).T) <= 10).sum()) if len(mates) else 0,
-            "on_camera": all({defs[i[0]], r.receiver_id} <= f["on_camera"] for f in F[1:]),
-            "receiver_vx": (R[0] - R0[0]) / 0.5, "aim_x": aim[0], "aim_y": aim[1], "spot_x": spot[0], "spot_y": spot[1], "recv_x": R[0], "recv_y": R[1],
-            "pass_len": np.hypot(*(np.array(now[r.player_id]) * s - aim)),
-        })
+        defenders = outfield_defenders(tracked, play.def_team_id, teams, keepers)
+        if len(defenders) < 3:
+            continue
+        row = {"match_id": match_id, "event_id": play.event_id}
+        row |= _approach(play, tracked, defenders, teams)
+        pair = {row["defender_id"], play.receiver_id}
+        row["on_camera"] = all(pair <= record["on_camera"] for record in records[1:])
+        rows.append(row)
+    if not rows:
+        raise ValueError(
+            f"match {match_id}: none of its passes could be found in the tracking file"
+        )
     return pd.DataFrame(rows)
+
+
+def _approach(play: Any, tracked: list[dict], defenders: list[int], teams: dict[int, int]) -> dict:
+    """The measurements of one pass that approaches() lists."""
+    sign = attack_sign(play.attacking_side)
+    before, release, touch = (positions(moment, defenders, sign) for moment in tracked)
+    receiver_before, receiver, spot = (np.array(m[play.receiver_id]) * sign for m in tracked)
+    nearest, second, third = np.argsort(distance(release, receiver))[:3]
+    others = np.delete(np.arange(len(defenders)), nearest)
+
+    velocity = (receiver - receiver_before) / BEFORE_S
+    aim = receiver + velocity * play.flight
+    to_receiver = np.maximum(distance(receiver, release), 1e-6)[:, None]
+    direction = (receiver - release) / to_receiver
+    push = ((release - before) * direction).sum(axis=1) / BEFORE_S
+    gap, spot_gap = distance(release, aim), distance(release, spot)
+    rate = (gap - distance(touch, aim)) / play.flight
+    spot_rate = (spot_gap - distance(touch, spot)) / play.flight
+
+    attackers = [
+        player
+        for player in tracked[1]
+        if teams.get(player) == play.team_id and player != play.receiver_id
+    ]
+    mates = positions(tracked[1], attackers, sign)
+    passer = np.array(tracked[1][play.player_id]) * sign
+    return {
+        "defender_id": defenders[nearest],
+        "gap": gap[nearest],
+        "spot_gap": spot_gap[nearest],
+        "spot_rate": spot_rate[nearest],
+        "rate": rate[nearest],
+        "others_rate": rate[[second, third]].mean(),
+        "gap2": distance(release[second], receiver),
+        "momentum": push[nearest],
+        "team_push": push[others].mean(),
+        "block_x": release[:, 0].mean(),
+        "cover": int((release[others, 0] > receiver[0]).sum()),
+        "goal_side": bool(release[nearest, 0] > receiver[0]),
+        "mark_dist": distance(mates, release[nearest]).min() if attackers else np.nan,
+        "mates10": int((distance(mates, receiver) <= CLOSE_TEAMMATE_M).sum()) if attackers else 0,
+        "receiver_vx": velocity[0],
+        "aim_x": aim[0],
+        "aim_y": aim[1],
+        "spot_x": spot[0],
+        "spot_y": spot[1],
+        "recv_x": receiver[0],
+        "recv_y": receiver[1],
+        "pass_len": distance(passer, aim),
+    }

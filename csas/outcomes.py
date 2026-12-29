@@ -1,93 +1,145 @@
-"""What happens after the first touch, and one thing that happened before the pass. See corrections.md, 1 and 2."""
+"""What happens after the first touch, and one thing that happened before the pass. See
+corrections.md, 1 and 2."""
+
 import numpy as np
 import pandas as pd
 
 from .config import FPS
+from .tracking import attack_sign
 
-WINDOW_S = 5             # ball won / played through
-PROGRESS_M = 10          # played through: controlled this far beyond where the receiver was heading at release
-OTHER_M = (5, 15)        # the same for the sensitivity checks
-SHOT_S = 15              # shots, either team
-LONGEST_S = 10           # crossings later than this aren't looked for
+WINDOW_S = 5  # seconds from the touch for "played through" and "ball won"
+PROGRESS_M = 10  # played through: controlled this far beyond where the receiver was heading
+OTHER_PROGRESS_M = (5, 15)  # the same for the sensitivity checks
+SHOT_S = 15  # seconds from the touch for shots, by either team
+LONGEST_S = 10  # crossings later than this aren't looked for
 
 
-def control(pp: pd.DataFrame, frames: dict) -> pd.DataFrame:
-    """Who was on the ball and where, at every frame of every possession in one match. The attack goes towards +x.
+def control(possessions: pd.DataFrame, frames: dict[int, dict]) -> pd.DataFrame:
+    """Who was on the ball and where, at every frame of every possession in one match.
 
-    Positions are the tracked position of the player in possession. Where a frame is missing, the known positions on either
-    side are joined with a straight line; the event data's start and end points are known positions too.
+    Positions are the tracked position of the player in possession, with the attack going towards
+    +x. Where a frame is missing, the known positions on either side are joined with a straight
+    line. The event data's start and end points are known positions too.
     """
     parts = []
-    for r in pp.sort_values(["period", "frame_start"]).itertuples(index=False):
-        s = 1.0 if r.attacking_side == "left_to_right" else -1.0
-        t = np.arange(r.frame_start, r.frame_end + 1)
-        known = {r.frame_start: (r.x_start, r.y_start), r.frame_end: (r.x_end, r.y_end)}
-        for f in t:
-            if f in frames and r.player_id in frames[f]["players"]:
-                x, y = frames[f]["players"][r.player_id]
-                known[f] = (x * s, y * s)
-        at = sorted(f for f in known if known[f][0] == known[f][0])          # drop missing coordinates
-        x, y = (np.interp(t, at, [known[f][i] for f in at]) if at else np.full(len(t), np.nan) for i in (0, 1))
-        parts.append(pd.DataFrame({"period": r.period, "frame": t, "team_id": r.team_id, "player_id": r.player_id, "x": x, "y": y}))
-    return pd.concat(parts, ignore_index=True)
+    for run in possessions.sort_values(["period", "frame_start"]).itertuples(index=False):
+        sign = attack_sign(run.attacking_side)
+        span = np.arange(run.frame_start, run.frame_end + 1)
+        known = {run.frame_start: (run.x_start, run.y_start), run.frame_end: (run.x_end, run.y_end)}
+        for frame in span:
+            position = frames[frame]["players"].get(run.player_id) if frame in frames else None
+            if position is not None:
+                known[frame] = (position[0] * sign, position[1] * sign)
+        at = sorted(frame for frame, (x, _) in known.items() if not np.isnan(x))
+        if at:
+            x, y = (np.interp(span, at, [known[frame][axis] for frame in at]) for axis in (0, 1))
+        else:
+            x = y = np.full(len(span), np.nan)
+        parts.append((run.period, span, run.team_id, run.player_id, x, y))
+    lengths = [len(part[1]) for part in parts]
+    period, frame, team, player, x, y = zip(*parts)
+    return pd.DataFrame(
+        {
+            "period": np.repeat(period, lengths),
+            "frame": np.concatenate(frame),
+            "team_id": np.repeat(team, lengths),
+            "player_id": np.repeat(player, lengths),
+            "x": np.concatenate(x),
+            "y": np.concatenate(y),
+        }
+    )
 
 
-def crossings(d: pd.DataFrame, ball: pd.DataFrame, progress_m=PROGRESS_M) -> pd.DataFrame:
-    """The first frame in which the attack controls the ball progress_m or more beyond the aim, before the other team has it.
+def _arrays(table: pd.DataFrame, period: int, *columns: str) -> list[np.ndarray]:
+    """These columns of one half, as arrays."""
+    half = table[table["period"] == period]
+    return [half[column].to_numpy() for column in columns]
 
-    cross_s   seconds from the touch to that frame; infinite if it doesn't come within LONGEST_S
-    cross_y   where the ball crossed the line on the way there; cross_by: who was on it at that frame
+
+def crossings(passes: pd.DataFrame, ball: pd.DataFrame) -> pd.DataFrame:
+    """The first frame in which the attack controls the ball PROGRESS_M or more beyond the aim,
+    before the other team has it.
+
+    cross_s              seconds from the touch to that frame, infinite if not within LONGEST_S
+    cross_y              where the ball crossed the line on the way there
+    cross_by             who was on the ball at that frame
+    cross5_s, cross15_s  cross_s for the other distances
     """
-    out = pd.DataFrame({"cross_s": np.inf, "cross_y": np.nan, "cross_by": np.nan}, index=d.index)
-    for period, q in d.groupby("period"):
-        g = ball[ball["period"] == period]
-        frame, team, who, x, y = (g[c].to_numpy() for c in ("frame", "team_id", "player_id", "x", "y"))
-        for i, touch, own, line in zip(q.index, q["touch"], q["team_id"], q["aim_x"] + progress_m):
-            a, b = np.searchsorted(frame, touch), np.searchsorted(frame, touch + LONGEST_S * FPS, side="right")
-            theirs = np.flatnonzero(team[a:b] != own)
-            if len(theirs):
-                b = a + np.searchsorted(frame[a:b], frame[a + theirs[0]])    # strictly before they have it
-            hit = np.flatnonzero(x[a:b] >= line)
-            if len(hit):
-                k = a + hit[0]
-                w = 1.0 if k == a else (line - x[k - 1]) / (x[k] - x[k - 1])
-                at = y[k] if k == a else y[k - 1] + w * (y[k] - y[k - 1])
-                out.loc[i] = (frame[k] - touch) / FPS, at, who[k]
-    return out
+    rows = {}
+    for period, group in passes.groupby("period"):
+        frame, team, player, x, y = _arrays(ball, period, "frame", "team_id", "player_id", "x", "y")
+        for index, touch, own, aim_x in zip(
+            group.index, group["touch"], group["team_id"], group["aim_x"]
+        ):
+            first = np.searchsorted(frame, touch)
+            stop = np.searchsorted(frame, touch + LONGEST_S * FPS, side="right")
+            lost = np.flatnonzero(team[first:stop] != own)
+            if len(lost):  # strictly before the other team has it
+                stop = first + np.searchsorted(frame[first:stop], frame[first + lost[0]])
+            row = {"cross_s": np.inf, "cross_y": np.nan, "cross_by": np.nan}
+            for meters in (PROGRESS_M, *OTHER_PROGRESS_M):
+                line = aim_x + meters
+                beyond = np.flatnonzero(x[first:stop] >= line)
+                at = first + beyond[0] if len(beyond) else None
+                seconds = np.inf if at is None else (frame[at] - touch) / FPS
+                if meters != PROGRESS_M:
+                    row[f"cross{meters}_s"] = seconds
+                elif at is not None:
+                    row |= {"cross_s": seconds, "cross_y": y[at], "cross_by": player[at]}
+                    if at > first:
+                        share = (line - x[at - 1]) / (x[at] - x[at - 1])
+                        row["cross_y"] = y[at - 1] + share * (y[at] - y[at - 1])
+            rows[index] = row
+    return pd.DataFrame.from_dict(rows, orient="index", dtype=float)
 
 
-def gained_before(d: pd.DataFrame, ball: pd.DataFrame, seconds=WINDOW_S, gain_m=10) -> pd.Series:
-    """1 if the ball was gain_m or more further forward at release than exactly `seconds` earlier, 0 if not. Missing if the other
-    team has had it since. Going can't have caused it. With a pass in the air, the ball is on the line between the two players."""
-    out = pd.Series(np.nan, index=d.index)
-    for period, q in d.groupby("period"):
-        g = ball[ball["period"] == period]
-        frame, team, x = (g[c].to_numpy() for c in ("frame", "team_id", "x"))
+def gained_before(passes: pd.DataFrame, ball: pd.DataFrame) -> pd.Series:
+    """1 if the ball was PROGRESS_M or more further forward at release than exactly WINDOW_S
+    earlier, 0 if not, and missing if the other team has had it since. Going can't have caused it.
+
+    With a pass in the air, the ball is on the line between the two players.
+    """
+    gained = pd.Series(np.nan, index=passes.index)
+    for period, group in passes.groupby("period"):
+        frame, team, x = _arrays(ball, period, "frame", "team_id", "x")
         spell = np.cumsum(np.r_[True, team[1:] != team[:-1]])
-        for i, release, x_end in zip(q.index, q["release"], q["x_end"]):
-            then, k = release - seconds * FPS, np.searchsorted(frame, release, side="right") - 1
-            j = np.searchsorted(frame, then, side="right") - 1
-            if j >= 0 and spell[j] == spell[k]:
-                out[i] = float(x_end - np.interp(then, frame[j:j + 2], x[j:j + 2]) >= gain_m)
-    return out
+        for index, release, x_end in zip(group.index, group["release"], group["x_end"]):
+            moment = release - WINDOW_S * FPS
+            now, then = np.searchsorted(frame, [release, moment], side="right") - 1
+            if then >= 0 and spell[then] == spell[now]:
+                x_then = np.interp(moment, frame[then : then + 2], x[then : then + 2])
+                gained[index] = float(x_end - x_then >= PROGRESS_M)
+    return gained
 
 
-def outcomes(d: pd.DataFrame, pp: pd.DataFrame, ball: pd.DataFrame) -> pd.DataFrame:
-    """Everything above for the passes d of one match, plus:
+def _won_and_shots(passes: pd.DataFrame, possessions: pd.DataFrame) -> pd.DataFrame:
+    """Whether the ball was won, and whether either team shot, soon after each touch."""
+    parts = []
+    for period, group in passes.groupby("period"):
+        columns = ("frame_start", "frame_end", "team_id", "end_type")
+        start, end, team, end_type = _arrays(possessions, period, *columns)
+        touch, own = (group[column].to_numpy()[:, None] for column in ("touch", "team_id"))
+        starts_soon = (start >= touch) & (start <= touch + WINDOW_S * FPS)
+        shot_soon = (end_type == "shot") & (end >= touch) & (end <= touch + SHOT_S * FPS)
+        happened = {
+            "won": starts_soon & (team != own),
+            "shot_against": shot_soon & (team == own),
+            "shot_for": shot_soon & (team != own),
+        }
+        flags = {name: hits.any(axis=1) for name, hits in happened.items()}
+        parts.append(pd.DataFrame(flags, index=group.index))
+    return pd.concat(parts)
 
-    through       played through: cross_s is within WINDOW_S
-    won           the defending team has a possession that starts within WINDOW_S of the touch
-    shot_against  the attackers shoot within SHOT_S; shot_for: the defending team does
+
+def outcomes(passes: pd.DataFrame, possessions: pd.DataFrame, ball: pd.DataFrame) -> pd.DataFrame:
+    """The passes of one match with their crossings and:
+
+    through        played through: cross_s is within WINDOW_S
+    gained_before  see gained_before()
+    won            the defending team has a possession that starts within WINDOW_S of the touch
+    shot_against   the attackers shoot within SHOT_S; shot_for: the defending team does
     """
-    d = d.join(crossings(d, ball)).join(pd.concat([crossings(d, ball, m)["cross_s"].rename(f"cross{m}_s") for m in OTHER_M], axis=1))
-    d["through"], d["gained_before"] = d["cross_s"] <= WINDOW_S, gained_before(d, ball)
-    for c in ("won", "shot_against", "shot_for"):
-        d[c] = False
-    for period, q in d.groupby("period"):
-        g = pp[pp["period"] == period]
-        start, end, team, shot = (g[c].to_numpy() for c in ("frame_start", "frame_end", "team_id", "end_type"))
-        for i, f, t in zip(q.index, q["touch"], q["team_id"]):
-            s = (shot == "shot") & (end >= f) & (end <= f + SHOT_S * FPS)
-            d.loc[i, ["won", "shot_against", "shot_for"]] = (((start >= f) & (start <= f + WINDOW_S * FPS) & (team != t)).any(),
-                                                             (s & (team == t)).any(), (s & (team != t)).any())
-    return d
+    passes = passes.join(crossings(passes, ball))
+    passes["through"] = passes["cross_s"] <= WINDOW_S
+    passes["gained_before"] = gained_before(passes, ball)
+    return passes.join(_won_and_shots(passes, possessions))

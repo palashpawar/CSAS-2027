@@ -1,30 +1,57 @@
-"""How the attack got past: through the lane the defender left, or somewhere else? (added in the December 22 review)"""
+"""How the attack got past: on which side of the receiver, through which lane, and with whom on the
+ball? (added in the December 22 review)"""
+
 import numpy as np
 import pandas as pd
 
 from .config import FPS
 from .outcomes import WINDOW_S
 
-LANE_M = 7.5       # her lane: this far either side of where she stood at release
+LANE_M = 7.5  # her lane: this far either side of where she stood at release
 
 
-def routes(d: pd.DataFrame, pp: pd.DataFrame, lane_m=LANE_M) -> pd.DataFrame:
-    """Splits every played-through pass by where and by whom, from the same crossing that made it count (outcomes.crossings), so
-    lane + elsewhere = through, and by_receiver + by_mark + by_other = through.
+def routes(passes: pd.DataFrame, lane_m: float = LANE_M) -> pd.DataFrame:
+    """Splits every played-through pass by where and by whom, from the same crossing that made it
+    count (outcomes.crossings). Each group below adds up to `through`.
 
-    lane         the ball crossed the line within lane_m of where the nearest defender stood when the pass was played
-    by_receiver  the receiver had it there; by_mark: the attacker the defender was nearest to did
-    mark_ball    the attacker the defender was nearest to gets the ball within 5 s, before it is lost
+    lane, elsewhere         within lane_m of where the nearest defender stood at release, or not
+    her_side, other_side    the side of the receiver she was on at release, or the other one
+    by_receiver, by_mark, by_other   on the ball there: the receiver, the attacker the defender was
+                            nearest to, or anyone else
     """
-    t, by = d["through"], d["cross_by"]
-    d = d.assign(lane=t & ((d["cross_y"] - d["dy"]).abs() <= lane_m), by_receiver=t & (by == d["receiver_id"]),
-                 by_mark=t & (by == d["mark_id"]) & (by != d["receiver_id"]), mark_ball=False)
-    d["elsewhere"], d["by_other"] = t & ~d["lane"], t & ~d["by_receiver"] & ~d["by_mark"]
-    pp = pp.sort_values("frame_start")
-    for key, q in d.groupby(["match_id", "period"]):
-        g = pp[(pp["match_id"] == key[0]) & (pp["period"] == key[1])]
-        start, team, who = (g[c].to_numpy() for c in ("frame_start", "team_id", "player_id"))
-        for i, touch, own, mark in zip(q.index, q["touch"], q["team_id"], q["mark_id"]):
-            after = (start >= touch) & (start <= touch + WINDOW_S * FPS)
-            d.loc[i, "mark_ball"] = (who[after & (np.cumsum(after & (team != own)) == 0)] == mark).any()
-    return d
+    through, carrier = passes["through"], passes["cross_by"]
+    from_her = (passes["cross_y"] - passes["dy"]).abs()
+    side = np.sign(passes["dy"] - passes["aim_y"]) * np.sign(passes["cross_y"] - passes["aim_y"])
+    lane = through & (from_her <= lane_m)
+    by_receiver = through & (carrier == passes["receiver_id"])
+    by_mark = through & (carrier == passes["mark_id"]) & ~by_receiver
+    return passes.assign(
+        lane=lane,
+        elsewhere=through & ~lane,
+        her_side=through & (side > 0),
+        other_side=through & (side <= 0),
+        by_receiver=by_receiver,
+        by_mark=by_mark,
+        by_other=through & ~by_receiver & ~by_mark,
+    )
+
+
+def mark_gets_ball(passes: pd.DataFrame, possessions: pd.DataFrame) -> pd.Series:
+    """Whether the attacker the defender was nearest to gets the ball within WINDOW_S of the touch,
+    before it is lost."""
+    half = ["match_id", "period"]
+    runs = dict(list(possessions.sort_values("frame_start").groupby(half)))
+    gets_ball = pd.Series(False, index=passes.index)
+    for key, group in passes.groupby(half):
+        start, team, player = (
+            runs[key][column].to_numpy() for column in ("frame_start", "team_id", "player_id")
+        )
+        plays = zip(group.index, group["touch"], group["team_id"], group["mark_id"])
+        for index, touch, own, mark in plays:
+            first = np.searchsorted(start, touch)
+            stop = np.searchsorted(start, touch + WINDOW_S * FPS, side="right")
+            lost = np.flatnonzero(team[first:stop] != own)
+            if len(lost):
+                stop = first + lost[0]
+            gets_ball[index] = mark in player[first:stop]
+    return gets_ball

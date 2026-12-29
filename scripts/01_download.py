@@ -1,67 +1,96 @@
-"""Download match metadata and dynamic events (and optionally tracking) for the given editions.
+"""Download match sheets and events, and optionally tracking, for the given competition editions.
 
-Usage:
-  .venv/bin/python scripts/01_download.py --editions 123 456            # events only (~2-5 MB/match)
-  .venv/bin/python scripts/01_download.py --editions 123 456 --tracking  # + tracking (~100+ MB/match)
-  .venv/bin/python scripts/01_download.py --editions 123 456 --tracking --report   # tracking for the report's 255 matches only
-  .venv/bin/python scripts/01_download.py --editions 123 --tracking --sample 50   # how the 50 planning matches were first drawn:
-      balanced across teams and the season, seeded. The draw depends on which matches are out, so use --report to repeat the report.
-  Both write the planning matches to data/raw/tracking_sample.json, which 06 reads.
-  add --limit 5 for a quick trial. Re-running skips finished files and resumes interrupted ones;
-  tracking is only fetched for matches that have dynamic events.
-Prints progress counts only.
+Usage, for exactly what the report used (about 22 GB):
+  .venv/bin/python scripts/01_download.py --editions 1093 892 --tracking --report
+
+  --tracking     also download tracking, for matches that have events
+  --report       only for the report's 255 matches
+  --sample 50    only for 50 matches, balanced across teams and the season. This is how the planning
+                 matches were first drawn. The draw depends on which matches are out, so use
+                 --report to repeat the report
+  --limit 5      stop after 5 matches, for a quick trial
+Finished files are skipped, so an interrupted download continues where it stopped.
 """
+
 import argparse
 import json
+import sys
 from collections import Counter
 
 import _path  # noqa: F401
 
 from csas import api
 from csas.config import RAW
+from csas.matches import REPORT, balanced_sample, report_matches
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--editions", type=int, nargs="+", required=True)
-ap.add_argument("--tracking", action="store_true")
-ap.add_argument("--limit", type=int, default=None)
-ap.add_argument("--sample", type=int, default=None, help="with --tracking: only this many matches, balanced by team")
-ap.add_argument("--seed", type=int, default=0)
-ap.add_argument("--report", action="store_true", help="with --tracking: only the matches the report used, with its planning/test split")
-args = ap.parse_args()
 
-c = api.client()
-ids = []
-for ed in args.editions:
-    found = [m["id"] for m in api.matches(c, ed)]
-    print(f"edition {ed}: {len(found)} matches" + ("  <- check the id with 00_list_editions.py" if not found else ""))
-    ids += found
-(RAW / "match_ids.json").write_text(json.dumps(ids))  # always the full list, even with --limit: 02 reads it
-ids = ids[: args.limit] if args.limit else ids
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--editions", type=int, nargs="+", required=True, metavar="ID")
+    parser.add_argument("--tracking", action="store_true", help="also download tracking")
+    parser.add_argument("--limit", type=int, help="stop after this many matches")
+    parser.add_argument("--seed", type=int, default=0, help="for --sample")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument(
+        "--report", action="store_true", help="tracking for the report's matches only"
+    )
+    which.add_argument(
+        "--sample", type=int, metavar="N", help="tracking for N balanced matches only"
+    )
+    arguments = parser.parse_args()
+    if (arguments.report or arguments.sample) and not arguments.tracking:
+        parser.error("--report and --sample choose which tracking to download, so add --tracking")
+    return arguments
 
-tracked = set(ids)
-if args.tracking and args.report:
-    planning, test = api.report_matches(ids)
-    (RAW / "tracking_sample.json").write_text(json.dumps(planning))
-    print(f"matches the report used: {len(planning)} of 50 for planning, {len(test)} of 205 for the test")
-    tracked = set(planning + test)
-elif args.tracking and args.sample:
-    # The sampler needs each match's metadata, so fetch metadata + events first (cached files are skipped).
-    for mid in ids:
-        api.download_match(c, mid)
-    sample = api.balanced_sample(ids, args.sample, seed=args.seed)
-    (RAW / "tracking_sample.json").write_text(json.dumps(sample))
+
+def choose_sample(client, match_ids: list[int], size: int, seed: int) -> list[int]:
+    """A balanced sample. Its choice needs every match's sheet and events, so those come first."""
+    for match_id in match_ids:
+        api.download_match(client, match_id)
+    sample = balanced_sample(match_ids, size, seed)
     per_team = Counter()
-    for mid in sample:
-        m = json.loads((RAW / str(mid) / "match.json").read_text())
-        per_team.update([m["home_team"]["id"], m["away_team"]["id"]])
-    print(f"tracking sample: {len(sample)} matches, {min(per_team.values())}-{max(per_team.values())} per team "
-          f"({len(per_team)} teams), seed {args.seed}")
-    tracked = set(sample)
+    for match_id in sample:
+        sheet = json.loads((RAW / str(match_id) / "match.json").read_text(encoding="utf-8"))
+        per_team.update([sheet["home_team"]["id"], sheet["away_team"]["id"]])
+    fewest, most = min(per_team.values()), max(per_team.values())
+    print(f"sample: {len(sample)} matches, {fewest}-{most} for each of {len(per_team)} teams")
+    return sample
 
-failed = 0
-for i, mid in enumerate(ids, 1):
-    st = api.download_match(c, mid, tracking=args.tracking and mid in tracked)
-    bad = [k for k, v in st.items() if v.startswith("error")]
-    failed += bool(bad)
-    print(f"[{i}/{len(ids)}] match {mid}: " + ", ".join(f"{k}={v}" for k, v in st.items()))
-print(f"done: {len(ids)} matches, {failed} with errors")
+
+def main() -> None:
+    arguments = parse_arguments()
+    client = api.client()
+    match_ids = []
+    for edition in arguments.editions:
+        found = [match["id"] for match in api.matches(client, edition)]
+        hint = "" if found else "  <- check the id with 00_list_editions.py"
+        print(f"edition {edition}: {len(found)} matches{hint}")
+        match_ids += found
+    # Always the full list, even with --limit, because step 02 reads it.
+    (RAW / "match_ids.json").write_text(json.dumps(match_ids), encoding="utf-8")
+    match_ids = match_ids[: arguments.limit]
+
+    with_tracking = set(match_ids) if arguments.tracking else set()
+    if arguments.report:
+        planning, test = report_matches(match_ids)
+        with_tracking = {*planning, *test}
+        needed = len(REPORT["planning"]) + len(REPORT["test"])
+        print(f"the report's matches in these editions: {len(with_tracking)} of {needed}")
+    elif arguments.sample:
+        sample = choose_sample(client, match_ids, arguments.sample, arguments.seed)
+        with_tracking = set(sample)
+        (RAW / "tracking_sample.json").write_text(json.dumps(sample), encoding="utf-8")
+
+    failed = 0
+    for number, match_id in enumerate(match_ids, 1):
+        status = api.download_match(client, match_id, tracking=match_id in with_tracking)
+        failed += any(result.startswith("error") for result in status.values())
+        results = ", ".join(f"{name}={result}" for name, result in status.items())
+        print(f"[{number}/{len(match_ids)}] match {match_id}: {results}", flush=True)
+    if failed:
+        sys.exit(f"{failed} matches had errors. Run the same command again to retry only those.")
+    print(f"done: {len(match_ids)} matches")
+
+
+if __name__ == "__main__":
+    main()

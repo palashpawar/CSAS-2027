@@ -1,98 +1,184 @@
-"""Does going pay? Adjusted differences between going and holding, with standard errors clustered by match.
+"""Does going pay? Adjusted differences between going and holding, with standard errors clustered by
+match.
 
-`effect` is the main estimate: a linear regression on everything known when the pass was played. `aipw` is the check
-that the answer does not depend on that linear form. Both compare defenders in similar situations; neither can rule
-out something the defender saw and the data does not record.
+`effect` is the main estimate: a linear regression on everything known when the pass was played.
+`aipw` is the check that the answer does not depend on that linear form. Both compare defenders in
+similar situations; neither can rule out something the defender saw and the data does not record.
 """
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.model_selection import GroupKFold
 
-GO, HOLD = 2.0, 1.0      # metres per second made up towards the receiving point while the ball travels
-STILL = 1.0              # not committed yet: slower than this towards or away from the receiver before release
-RUN = 5.0                # m/s: "metres short" = distance left at the touch after running at this speed
-REACH = 6.0              # in reach: at most this many metres short
-GAP = (3.0, 20.0)        # closer than this is already marking; further is somebody else's player
-FAR = (16.0, 35.0, 8.0)  # falsification: this far away, and more than 8 m short
-
-CONTEXT = ["gap", "flight", "gap2", "momentum", "team_push", "block_x", "cover", "goal_side", "mark_dist", "mates10",
-           "receiver_vx", "aim_x", "aim_y_abs", "x_start", "pass_len", "ball_speed", "forward", "high_pass",
-           "player_targeted_xpass_completion", "since_regain", "lead", "minute_start"]
-
-
-def decisions(d: pd.DataFrame, go=GO, hold=HOLD, run=RUN, gap=GAP, still=STILL, on_camera=True) -> pd.DataFrame:
-    """Eligible passes where an uncommitted defender clearly went or clearly held. In-between is left out."""
-    d = d[d["gap"].between(*gap) & (d["momentum"].abs() <= still) & (d["on_camera"] | (not on_camera))]
-    d = d.assign(short=d["gap"] - run * d["flight"], go=d["rate"] >= go, aim_y_abs=d["aim_y"].abs(),
-                 ball_speed=d["pass_len"] / d["flight"], forward=d["aim_x"] - d["x_start"])
-    return d[(d["rate"] >= go) | (d["rate"] <= hold)]
+CONTROLS = [
+    "gap", "flight", "gap2", "momentum", "team_push", "block_x", "cover", "goal_side", "mark_dist",
+    "mates10", "receiver_vx", "aim_x", "aim_y_abs", "x_start", "pass_len", "ball_speed", "forward",
+    "high_pass", "player_targeted_xpass_completion", "since_regain", "lead", "minute_start",
+]  # fmt: skip
+SQUARED = ["gap", "flight", "momentum", "team_push", "aim_x"]
+NORMAL_95 = 1.96
+TREES = {
+    "max_iter": 150,
+    "learning_rate": 0.05,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 100,
+    "random_state": 0,
+}
 
 
-def context(d: pd.DataFrame, teams: bool = False) -> pd.DataFrame:
-    X = d[CONTEXT].astype(float)
-    X = X.fillna(X.median())
-    for c in ["gap", "flight", "momentum", "team_push", "aim_x"]:
-        X[c + "_sq"] = X[c] ** 2
-    X["gap_x_flight"] = X["gap"] * X["flight"]
-    if teams:
-        X = X.join([pd.get_dummies(d[c], prefix=c, drop_first=True, dtype=float) for c in ("team_id", "def_team_id")])
-    return X
+def planned_controls(passes: pd.DataFrame) -> pd.DataFrame:
+    """The 22 controls in analysis_plan.md, with squares and one interaction."""
+    controls = passes[CONTROLS].astype(float)
+    controls = controls.fillna(controls.median())
+    for name in SQUARED:
+        controls[f"{name}_sq"] = controls[name] ** 2
+    controls["gap_x_flight"] = controls["gap"] * controls["flight"]
+    return controls
 
 
-def _effect(d, outcome, X):
-    """The difference go - hold, and how far each match pulls it."""
-    X = context(d) if X is None else X
-    X = X.loc[:, X.std() > 0]
-    Z = np.column_stack([d["go"], np.ones(len(d)), (X - X.mean()) / X.std()]).astype(float)
-    y = 100 * d[outcome].to_numpy(float)
-    A = np.linalg.pinv(Z.T @ Z)
-    b = A @ Z.T @ y
-    return b[0], pd.Series((y - Z @ b) * (Z @ A[0])).groupby(d["match_id"].to_numpy()).sum()
+def with_fixed_effects(passes: pd.DataFrame, *columns: str) -> pd.DataFrame:
+    """The planned controls plus an indicator for every value of these columns, less one of each."""
+    indicators = [
+        pd.get_dummies(passes[column], prefix=column, drop_first=True, dtype=float)
+        for column in columns
+    ]
+    return planned_controls(passes).join(indicators)
 
 
-def _se(pull):
-    return np.sqrt((pull ** 2).sum() * len(pull) / (len(pull) - 1))
+def standardized(controls: pd.DataFrame) -> pd.DataFrame:
+    """Controls with mean 0 and standard deviation 1. Constant ones are dropped."""
+    controls = controls.loc[:, controls.std() > 0]
+    return (controls - controls.mean()) / controls.std()
 
 
-def effect(d: pd.DataFrame, outcome: str, X: pd.DataFrame | None = None) -> tuple[float, float]:
-    """(difference go - hold, SE) in percentage points. Pass an empty X for the unadjusted difference."""
-    b, pull = _effect(d, outcome, X)
-    return b, _se(pull)
+def regression(
+    treatments: np.ndarray, outcomes: np.ndarray, controls: pd.DataFrame, matches: pd.Series
+) -> tuple[np.ndarray, pd.DataFrame]:
+    """Least squares of each outcome column on the treatment columns and the controls.
+
+    Returns the treatment coefficients, one per treatment and outcome, and how far each match pulls
+    each of them. Standard errors clustered by match come from those pulls.
+    """
+    treatments, outcomes = (
+        np.asarray(a, float).reshape(len(a), -1) for a in (treatments, outcomes)
+    )
+    design = np.column_stack([treatments, np.ones(len(treatments)), standardized(controls)])
+    weights = np.linalg.pinv(design.T @ design) @ design.T
+    coefficients = weights @ outcomes
+    residuals = outcomes - design @ coefficients
+    of_treatments = range(treatments.shape[1])
+    pulls = np.column_stack([residuals * weights[row][:, None] for row in of_treatments])
+    by_match = pd.DataFrame(pulls).groupby(matches.to_numpy()).sum()
+    return coefficients[of_treatments].ravel(), by_match
 
 
-def difference(d1, d2, outcome: str, X1=None, X2=None) -> tuple[float, float]:
-    """(effect in d1 - effect in d2, SE). The two groups come from the same matches, so each match's pulls are netted first."""
-    (b1, pull1), (b2, pull2) = _effect(d1, outcome, X1), _effect(d2, outcome, X2)
-    return b1 - b2, _se(pull1.sub(pull2, fill_value=0))
+def clustered_se(pulls: pd.Series | pd.DataFrame) -> float | pd.Series:
+    """Standard error from each match's pull on an estimate."""
+    return np.sqrt((pulls**2).sum() * len(pulls) / (len(pulls) - 1))
 
 
-def aipw(d: pd.DataFrame, outcome: str, folds: int = 5) -> tuple[float, float, float]:
-    """Cross-fitted doubly robust version with boosted trees, folds split by match. Also the share of extreme
-    propensities: situations where nearly everyone goes or nearly everyone holds."""
-    X, t, y = d[CONTEXT].astype(float).to_numpy(), d["go"].to_numpy(), 100 * d[outcome].to_numpy(float)
-    g = d["match_id"].to_numpy()
-    kw = dict(max_iter=150, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=100, random_state=0)
-    mu1, mu0, e = (np.empty(len(d)) for _ in range(3))
-    for tr, te in GroupKFold(folds).split(X, t, g):
-        mu1[te] = HistGradientBoostingRegressor(**kw).fit(X[tr][t[tr]], y[tr][t[tr]]).predict(X[te])
-        mu0[te] = HistGradientBoostingRegressor(**kw).fit(X[tr][~t[tr]], y[tr][~t[tr]]).predict(X[te])
-        e[te] = HistGradientBoostingClassifier(**kw).fit(X[tr], t[tr]).predict_proba(X[te])[:, 1]
-    extreme = ((e < 0.05) | (e > 0.95)).mean()
-    e = e.clip(0.05, 0.95)
-    psi = mu1 - mu0 + t * (y - mu1) / e - ~t * (y - mu0) / (1 - e)
-    s = pd.DataFrame({"psi": psi - psi.mean(), "g": g}).groupby("g")["psi"].sum()
-    return psi.mean(), np.sqrt((s ** 2).sum() * len(s) / (len(s) - 1)) / len(d), extreme
+def _go_minus_hold(
+    passes: pd.DataFrame, outcome: str, controls: pd.DataFrame | None
+) -> tuple[float, pd.Series]:
+    if passes["go"].nunique() < 2:
+        raise ValueError(f"{outcome}: needs passes where she went and passes where she held")
+    controls = planned_controls(passes) if controls is None else controls
+    points = 100 * passes[outcome].to_numpy(float)
+    estimate, pulls = regression(passes["go"], points, controls, passes["match_id"])
+    return estimate[0], pulls[0]
 
 
-def match_bootstrap_means(d: pd.DataFrame, value: str, by: str, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
-    """Mean of `value` per group with a match-block bootstrap SE (whole matches resampled, so possessions
-    in the same match, which share opponent and game state, are not treated as independent)."""
-    d = d.dropna(subset=[value, by])
-    S = d.pivot_table(index="match_id", columns=by, values=value, aggfunc="sum", fill_value=0.0)
-    C = d.pivot_table(index="match_id", columns=by, values=value, aggfunc="count", fill_value=0.0)
-    W = np.random.default_rng(seed).multinomial(len(S), np.full(len(S), 1 / len(S)), size=n_boot)
+def effect(
+    passes: pd.DataFrame, outcome: str, controls: pd.DataFrame | None = None
+) -> tuple[float, float]:
+    """(go minus hold, standard error) in percentage points, with the planned controls unless told
+    otherwise."""
+    estimate, pulls = _go_minus_hold(passes, outcome, controls)
+    return estimate, clustered_se(pulls)
+
+
+def raw_effect(passes: pd.DataFrame, outcome: str) -> tuple[float, float]:
+    """The same without any controls."""
+    return effect(passes, outcome, pd.DataFrame(index=passes.index))
+
+
+def difference(
+    first: pd.DataFrame,
+    second: pd.DataFrame,
+    outcome: str,
+    first_controls: pd.DataFrame | None = None,
+    second_controls: pd.DataFrame | None = None,
+) -> tuple[float, float]:
+    """(effect in the first group minus effect in the second, standard error). The groups come from
+    the same matches, so each match's pulls are netted first."""
+    first_estimate, first_pulls = _go_minus_hold(first, outcome, first_controls)
+    second_estimate, second_pulls = _go_minus_hold(second, outcome, second_controls)
+    net = first_pulls.sub(second_pulls, fill_value=0)
+    return first_estimate - second_estimate, clustered_se(net)
+
+
+def aipw(passes: pd.DataFrame, outcome: str, folds: int = 5) -> tuple[float, float, float]:
+    """Cross-fitted doubly robust version with boosted trees, folds split by match.
+
+    Returns the difference, its standard error, and the share of passes with an extreme chance of
+    going: situations where nearly everyone goes or nearly everyone holds.
+    """
+    controls = passes[CONTROLS].astype(float).to_numpy()
+    went = passes["go"].to_numpy()
+    points = 100 * passes[outcome].to_numpy(float)
+    matches = passes["match_id"].to_numpy()
+    if_went, if_held, chance = (np.empty(len(passes)) for _ in range(3))
+    for train, test in GroupKFold(folds).split(controls, went, matches):
+        for prediction, group in ((if_went, train[went[train]]), (if_held, train[~went[train]])):
+            model = HistGradientBoostingRegressor(**TREES).fit(controls[group], points[group])
+            prediction[test] = model.predict(controls[test])
+        model = HistGradientBoostingClassifier(**TREES).fit(controls[train], went[train])
+        chance[test] = model.predict_proba(controls[test])[:, 1]
+    extreme = ((chance < 0.05) | (chance > 0.95)).mean()
+    chance = chance.clip(0.05, 0.95)
+    scores = (
+        if_went
+        - if_held
+        + went * (points - if_went) / chance
+        - ~went * (points - if_held) / (1 - chance)
+    )
+    pulls = pd.Series(scores - scores.mean()).groupby(matches).sum()
+    return scores.mean(), clustered_se(pulls) / len(passes), extreme
+
+
+def interval(estimate: float, se: float) -> dict[str, float]:
+    """An estimate with its 95% interval, as table columns."""
+    margin = NORMAL_95 * se
+    return {"effect": estimate, "low": estimate - margin, "high": estimate + margin}
+
+
+def describe(estimate: float, se: float) -> str:
+    """An estimate and its 95% interval as text."""
+    ends = interval(estimate, se)
+    return f"{estimate:+.1f} [{ends['low']:+.1f}, {ends['high']:+.1f}]"
+
+
+def match_bootstrap_means(
+    data: pd.DataFrame, value: str, by: str, n_boot: int = 2000, seed: int = 0
+) -> pd.DataFrame:
+    """Mean of `value` per group, with a standard error from resampling whole matches: possessions
+    in the same match share opponent and game state, so they are not independent."""
+    data = data.dropna(subset=[value, by])
+    sums, counts = (
+        data.pivot_table(index="match_id", columns=by, values=value, aggfunc=how, fill_value=0.0)
+        for how in ("sum", "count")
+    )
+    chances = np.full(len(sums), 1 / len(sums))
+    draws = np.random.default_rng(seed).multinomial(len(sums), chances, size=n_boot)
     with np.errstate(invalid="ignore", divide="ignore"):
-        boot = (W @ S.to_numpy()) / (W @ C.to_numpy())
-    return pd.DataFrame({"mean": S.sum() / C.sum(), "se_match": np.nanstd(boot, axis=0, ddof=1),
-                         "n": C.sum(), "n_matches": (C > 0).sum()}, index=S.columns)
+        resampled = (draws @ sums.to_numpy()) / (draws @ counts.to_numpy())
+    return pd.DataFrame(
+        {
+            "mean": sums.sum() / counts.sum(),
+            "se_match": np.nanstd(resampled, axis=0, ddof=1),
+            "n": counts.sum(),
+            "n_matches": (counts > 0).sum(),
+        },
+        index=sums.columns,
+    )
