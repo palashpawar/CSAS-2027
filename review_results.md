@@ -127,7 +127,7 @@ exploratory like the rest.
 ## Added December 29: does the far group overlap with "in reach"?
 
 No. A far defender has to start 16 to 35 m away **and** finish more than 8 m short at 5 m/s, as planned. In reach means 6 m short or less. No pass is in both.
-Without the 8 m rule, 262 of the 2,938 defenders 16 to 35 m away (156 of 1,825 in the NWSL, 106 of 1,113 in the WSL) would also have been in reach.
+Without the 8 m rule, 262 of the 2,938 defenders 16 to 35 m away (156 of 1,825 in the NWSL, 106 of 1,113 in the WSL) could have finished within 6 m.
 
 Leaving out everyone in reach at 5 m/s therefore changes nothing. I also left out everyone who would be in reach if they ran faster. This is exploratory:
 

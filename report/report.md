@@ -84,7 +84,7 @@ Passes in reach & 7,333 & & 7,009 & \\
 \end{tabular}
 \end{table}
 
-The gap is modest. A team holds in reach about 17 times a match on camera and is played through about 6. Even if fully causal, always going would prevent less than one. Two hypotheses failed: we could not show fewer shots in the defending third or a smaller gap out of reach.
+The gap is modest. A team holds in reach about 17 times a match on camera and is played through on about 6. Even if fully causal, always going would prevent less than one. Two hypotheses failed: we could not show fewer shots in the defending third or a smaller gap out of reach.
 
 ### Testing the Result
 
@@ -96,7 +96,7 @@ The gap is modest. A team holds in reach about 17 times a match on camera and is
 
 **The two checks.** Neither came back at zero. When defenders went, the attack had more often just gained ground. This points the other way, so it passes our rule, and adjusting changes little.
 
-**The far defenders.** This is the most serious problem. If going worked by reaching the receiver early, defenders who could not arrive in time should show little gap. In the WSL they show a gap of −11.7 [−20.3, −3.1], larger than the main result, though imprecise. It barely changes when we adjust for position (−10.3) or leave out defenders who would be in reach at 7 m/s (−10.5 [−22.8, +1.8]). This is the same league whose result we stand behind, so some or all of the main gap may reflect *when* defenders go, not what going achieves.
+**The far defenders.** This is the most serious problem. If going worked by reaching the receiver early, defenders who could not arrive in time should show little gap. In the WSL they show a gap of −11.7 [−20.3, −3.1], larger than the main result, though imprecise. The estimate barely changes when we adjust for position (−10.3) or leave out defenders who would be in reach at 7 m/s (−10.5 [−22.8, +1.8], which now includes zero). This is the same league whose result we stand behind, so some or all of the main gap may reflect *when* defenders go, not what going achieves.
 
 Two further results agree. We had committed to crediting the individual defender only if the gap was clearly larger up close than far away, which we could not show (−2.7 points [−8.2, +2.4]). By ten seconds after the touch, the gap is similar whether she could nearly arrive (−8.5) or was too far away (−9.0). We therefore report an association, not an effect.
 
