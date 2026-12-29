@@ -84,11 +84,14 @@ def main() -> None:
     failed = 0
     for number, match_id in enumerate(match_ids, 1):
         status = api.download_match(client, match_id, tracking=match_id in with_tracking)
-        failed += any(result.startswith("error") for result in status.values())
+        if arguments.report and match_id in with_tracking:  # the report needs every file of these
+            failed += any(result not in ("ok", "cached") for result in status.values())
+        else:
+            failed += any(result.startswith("error") for result in status.values())
         results = ", ".join(f"{name}={result}" for name, result in status.items())
         print(f"[{number}/{len(match_ids)}] match {match_id}: {results}", flush=True)
     if failed:
-        sys.exit(f"{failed} matches had errors. Run the same command again to retry only those.")
+        sys.exit(f"Matches with missing files: {failed}. Run the same command again to retry them.")
     print(f"done: {len(match_ids)} matches")
 
 

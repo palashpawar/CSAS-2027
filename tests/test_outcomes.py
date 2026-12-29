@@ -11,6 +11,7 @@ import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -25,7 +26,8 @@ from csas import measure  # noqa: E402
 from csas.approach import completed_passes  # noqa: E402
 from csas.decisions import seconds_to_arrive  # noqa: E402
 from csas.effects import difference, effect  # noqa: E402
-from csas.matches import REPORT, require_report_matches  # noqa: E402
+from csas.config import RAW  # noqa: E402
+from csas.matches import REPORT, hashed, require_report_matches  # noqa: E402
 from csas.outcomes import control, gained_before, outcomes  # noqa: E402
 from csas.routes import mark_gets_ball, routes  # noqa: E402
 
@@ -346,6 +348,17 @@ def test_split():
 def test_missing_matches_stop_everything():
     with stops_with(SystemExit, "Nothing was analyzed"):
         require_report_matches([1, 2, 3])
+
+    # All the event data is there, but one of the two matches has no tracking file.
+    for match_id, files in ((1, ["match.json", "tracking.jsonl.gz"]), (2, ["match.json"])):
+        (RAW / str(match_id)).mkdir(parents=True)
+        for name in files:
+            (RAW / str(match_id) / name).touch()
+    with patch.dict(REPORT, planning=[hashed(1)], test=[hashed(2)]):
+        with stops_with(SystemExit, "1 without tracking"):
+            require_report_matches([1, 2])
+        (RAW / "2" / "tracking.jsonl").touch()
+        assert require_report_matches([1, 2]) == ([1], [2])
 
 
 if __name__ == "__main__":

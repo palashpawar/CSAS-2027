@@ -72,6 +72,8 @@ def measured_passes(rebuild: bool, made_up: bool) -> pd.DataFrame:
         planning, test = require_report_matches(match_ids)
         match_ids = planning + test
     passes = measure.measure_passes(possessions, match_ids)
+    if not made_up and not covers_report(passes["match_id"].unique()):
+        sys.exit("Some of the report's matches have no measurable passes. Nothing was analyzed.")
     league = np.where(passes["competition"].str.contains("NWSL"), NWSL_TEST, WSL_TEST)
     passes["split"] = np.where(passes["match_id"].isin(planning), PLANNING, league)
     measure.save(passes, measure.PASSES)

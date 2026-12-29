@@ -1,6 +1,6 @@
 # Corrections to my code, December 22, 2026
 
-The definitions in `analysis_plan.md` haven't changed. In four places the code didn't do what the plan or the report said. I wrote this
+The definitions in `analysis_plan.md` haven't changed. In five places the code didn't do what the plan or the report said (the fifth, section 5, turned up on December 29). I wrote this
 page and committed it before rerunning anything with the fixes. I had one hint of what to expect: `scripts/12_review.py` already timed
 crossings by a rougher method, and its five-second numbers were slightly smaller than the main ones.
 
