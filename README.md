@@ -34,7 +34,7 @@ python -m venv .venv
 The first test takes seconds. It checks small worked cases: the ball getting 10 meters past after 4.9, 5.0, 5.1 and 13 seconds, before and after a turnover,
 on a pass in the air, with missing frames, in both directions, and against a slower calculation written separately.
 
-The second takes about two minutes. It makes up 60 matches in which going has a known effect, only on the defender's own side, and the raw comparison is
+The second takes a few minutes. It makes up 60 matches in which going has a known effect, only on the defender's own side, and the raw comparison is
 misleading. It runs the full analysis on them and fails unless the known effects come back.
 
 ## Reproduce the results
