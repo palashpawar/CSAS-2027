@@ -16,7 +16,7 @@ FIFA's training site asks the first defender to "anticipate and engage as the ba
 
 ## Related Work
 
-Most pressing research starts from presses that happened. Some studies value them or predict how they end [2, 3, 4], one also moves a presser slightly inside its model [5], and others turn arrival time into a measure of pressure [6, 7]. In the work we read, nobody compares defenders who went with defenders who could have gone and didn't.
+Most pressing research starts from presses that happened. Some studies value them or predict how they end [2, 3, 4], two also move a presser inside their models [2, 5], and others turn arrival time into a measure of pressure [6, 7]. In the work we read, nobody compares defenders who went with defenders who could have gone and didn't.
 
 The closest is Tom Harrison's. In StatsBomb events, opponents progressed after 7% of final-third presses that arrived with the ball, against 24% when they'd had it for over two seconds [8]. That covers pressed players only. We add the missing side: the same kind of pass when the defender held.
 
@@ -53,7 +53,7 @@ We picked every definition using 50 NWSL matches, wrote them down with our hypot
 
 A league counted as confirmed if its adjusted interval was entirely below zero, and if the ground gained before the pass didn't show a gap in that same direction. The far defenders were only a warning light, because they can still arrive within the five seconds.
 
-Everything we added after seeing the results is marked exploratory. We also fixed a timing mistake in our code that had counted some late progress, which took the combined gap from −4.1 to −3.4. The definitions didn't change (`corrections.md`).
+The first two blocks of Table 1 were planned. Everything we added after seeing them, including Sections 4.3 and 4.4, is exploratory. We also fixed a timing mistake in our code that had counted some late progress, which took the combined gap from −4.1 to −3.4. The definitions didn't change (`corrections.md`).
 
 ## Results
 
@@ -103,9 +103,9 @@ It's a modest gap. A team holds in reach about 17 times a match on camera and ge
 
 **The checks.** Neither came back at zero. Defenders who went were more often facing an attack that had just gained ground. That passes our rule, because it points the other way, and controlling for it changes little where we could measure it (−4.1 to −3.9).
 
-The far defenders are the bigger problem. In the WSL their gap is −11.7, larger than the main result. Her position doesn't explain it (−10.3), and it doesn't look like the whole team moving up, because distant teammates' speed predicted almost nothing.
+The far defenders are the bigger problem. In the WSL their gap is −11.7, larger than the main result. Her position doesn't explain it (−10.3), so that failure is unexplained.
 
-The timing is mixed. Before a far defender could have arrived at 5 m/s, there's no sign of a gap (+1.3 [−1.8, +4.4]), but the attack gets through that early on only 6% of holds, so a bias of nearly 2 points could be hiding. By ten seconds after the touch, the gap is about the same whether she could nearly arrive (−8.5) or was too far away (−9.0). That could be her arriving in the end, or defenders going at moments that were already better, and we can't separate the two. We'd also said we would credit the individual defender only if the gap faded with distance, and we couldn't show that (−2.7 points [−8.2, +2.4]). So we call the result an association.
+The timing, also exploratory, is mixed. Before a far defender could have arrived at 5 m/s, there's no sign of a gap (+1.3 [−1.8, +4.4]), but the attack gets through that early on only 6% of holds, so a bias of nearly 2 points could be hiding. At 3 m/s, closer to real speeds, the leagues point opposite ways, with the WSL at −6.0 [−13.0, +1.0]. By ten seconds after the touch, the gap is about the same whether she could nearly arrive (−8.5) or was too far away (−9.0). That could be her arriving in the end, or defenders going at moments that were already better, and we can't separate the two. We'd also said we would credit the individual defender only if the gap faded with distance, and we couldn't show that (−2.7 points [−8.2, +2.4]). So we call the result an association.
 
 A hidden factor as strong as distance, the strongest thing we measured, would cut the combined gap from 3.4 to 2.5 points [11]. At twice that, the interval would include zero.
 
@@ -117,17 +117,17 @@ Within reach, the closer she could get, the wider the gap (Figure 3). When she c
 
 ![The adjusted gap by how close she could get, with a 95% band for both leagues together. Each league's own band is in the tool. Bars count passes. Exploratory.](go3_distance.pdf){width=98%}
 
-This doesn't hang on one of our choices. We redid the 3-meter result 1,458 ways, changing the speeds, the cut-off, what counts as played through, and the controls. With both leagues together the gap was below zero every time, and so was the whole interval in 1,449. In the NWSL alone the interval was below zero in 1,282. These all reuse the same matches, so they can't confirm it.
+This doesn't hang on one of our choices. We redid the 3-meter result 1,458 ways, changing the speeds, the cut-off, the controls, and what counts as played through (5 to 15 meters, in 4 to 6 seconds). With both leagues together the gap was below zero every time, and so was the whole interval in 1,449. In the NWSL alone the interval was below zero in 1,282. These all reuse the same matches, so they can't confirm it.
 
 We noticed 3 meters in the results, and it's only a round number: when we resampled the matches, the best cut-off moved anywhere from −0.8 meters (arriving early) to 7.8. From 3 to 6 meters short, going came with *more* attacks getting past within three seconds (+6.3 points [+3.8, +8.9]). Boosted trees agree only in the NWSL, so it's just a lead.
 
 ### Where the Attack Gets Through
 
-We expected going to open the space she left, and wrote that down before looking. We didn't find it (Figure 4). Out of 100 holds, about 14 were played through on the defender's own side and 18 on the other. When she went, her side dropped by 4.6 points [3.1, 6.1] and the other barely moved (+1.4 [−0.2, +3.0]).
+After the main result, we wrote down a guess that going would open the space she left. We didn't find it (Figure 4). Out of 100 holds, about 14 were played through on the defender's own side and 18 on the other. When she went, her side dropped by 4.6 points [3.1, 6.1] and the other barely moved (+1.4 [−0.2, +3.0]).
 
-![Where the attack got through, for defenders starting at least 2 m to one side. "Her side" is the side she started on, not the exact spot she left. The left side combines both leagues.](go4_side.pdf){width=94%}
+![Where the attack got through, for defenders starting at least 2 m to one side. "Her side" is the side she started on, not the exact spot she left. The left side combines both leagues. Exploratory.](go4_side.pdf){width=94%}
 
-Controlling for runners she could see coming left the drop at 4.5 points. But far defenders show the same pattern, so this is where the attack got through, not proof that she's the reason.
+Controlling for runners she could see coming left the drop at 4.5 points. But when we split by her lane instead, far defenders show the same pattern, so this is where the attack got through, not proof that she's the reason.
 
 ## Practical Application
 
@@ -145,7 +145,7 @@ Starting distance & 5.5 m & 8 m & 10.5 m & 13 m \\
 \end{tabular}
 \end{table}
 
-Five meters a second is a yardstick. Defenders in this group who went closed at about 2.7 m/s and were typically 4 meters away at the touch. So look for an early start, not a tackle.
+Five meters a second is a yardstick. Defenders in this group who went closed at about 2.7 m/s and were typically 4 meters away at the touch.
 
 **In the film room.** The offline page `tool/go_or_hold.html` does the math and keeps a clip list (Figure 5).
 
@@ -153,7 +153,7 @@ Five meters a second is a yardstick. Defenders in this group who went closed at 
 2. Could she have got within 3 meters? If she held, tag it. Expect around 11 a match for each team.
 3. Let it run for five seconds. Did they get 10 meters past the receiver, and on which side?
 
-![The tool with three made-up clips. The first is on screen.](go5_tool.png){width=74%}
+![The tool with three made-up clips. The first is on screen.](go5_tool.png){width=98%}
 
 Look for close holds that were played through, goes that were always going to be late, and one side giving way again and again. A hold isn't automatically a mistake, and most weren't played through.
 

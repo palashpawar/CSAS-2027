@@ -98,15 +98,17 @@ quotes += [f"other barely moved ({num(other['effect'])} {span(other)})", f"({num
 by_second = pd.read_csv(ROOT / "outputs/tables/review_time.csv").set_index(["check", "league", "seconds"])
 alone, ten = by_second.loc[("3 to 6 m", "Both", 5)], [by_second.loc[(g, "Both", 10), "effect"] for g in ("close, 3 m or less", "too far away")]
 same, early = review["players"].loc[("main result: same defender, same receiver", "Both")], review["players"].loc[("too far away: through before she could arrive at 5 m/s", "Both")]
+slow = review["players"].xs("too far away: through before she could arrive at 3 m/s")
 choices = pd.read_csv(ROOT / "outputs/tables/review_choices.csv").groupby("league")
 versions, below, whole = choices.size(), choices["effect"].apply(lambda e: (e < 0).sum()), choices["high"].apply(lambda h: (h < 0).sum())
 apart = pd.read_csv(ROOT / "outputs/tables/review_balance.csv").set_index(["group", "control"]).loc[("main", "toward_aim"), "raw"]
 quotes += [f"shows no gap ({num(alone['effect'])} {span(alone)})", f"by {apart:.1f} standard deviations",
            f"only with themselves gives {num(same['effect'])} {span(same)}", f"doesn't explain it ({num(review['players'].loc[('too far away: position', 'WSL'), 'effect'])})",
-           f"no sign of a gap ({num(early['effect'])} {span(early)})", f"on only {early['hold_rate']:.0f}% of holds",
+           f"no sign of a gap ({num(early['effect'])} {span(early)})", f"on only {early['hold_rate']:.0f}% of holds", f"with the WSL at {num(slow.loc['WSL', 'effect'])} {span(slow.loc['WSL'])}",
            f"nearly arrive ({num(ten[0])}) or was too far away ({num(ten[1])})", f"3-meter result {versions['Both']:,} ways", f"whole interval in {whole['Both']:,}.",
            f"was below zero in {whole['NWSL']:,}."]
 problems += [] if below["Both"] == versions["Both"] else ["the combined 3-meter gap wasn't below zero every time"]
+problems += [] if slow.loc["NWSL", "effect"] > 0 > slow.loc["WSL", "effect"] else ["the leagues don't point opposite ways at 3 m/s"]
 position = [review["players"].loc[(f"main result: {k}", "Both"), "effect"] for k in ("planned", "position")]
 problems += [] if abs(position[0] - position[1]) < 0.1 else ["position does change the main result"]
 raw = [tests.loc[("H1 in reach: played through", s)] for s in ("NWSL held out", "WSL", "All held out")]

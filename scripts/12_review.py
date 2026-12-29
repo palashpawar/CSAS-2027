@@ -457,7 +457,7 @@ def position(d):
     """The defender's position group, from the match sheet."""
     out = pd.Series(index=d.index, dtype=object)
     for m, k in d.groupby("match_id"):
-        roles = {p["id"]: p.get("player_role") or {} for p in json.loads((RAW / str(m) / "match.json").read_text())["players"]}
+        roles = {p["id"]: p.get("player_role") or {} for p in json.loads((RAW / str(m) / "match.json").read_text(encoding="utf-8"))["players"]}
         out[k.index] = [roles.get(i, {}).get("position_group") or roles.get(i, {}).get("acronym") or "unknown" for i in k["defender_id"]]
     return out
 
