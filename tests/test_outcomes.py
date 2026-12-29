@@ -126,9 +126,9 @@ def test_distance():
 
 
 def test_losing_it():
-    ours = run(3, 4, 12, 12, who=8)
-    assert after(NOTHING_YET, ours)["through"]
-    assert not after(NOTHING_YET, LOST, ours)["through"]
+    attack_run = run(3, 4, 12, 12, who=8)
+    assert after(NOTHING_YET, attack_run)["through"]
+    assert not after(NOTHING_YET, LOST, attack_run)["through"]
     assert after(run(0, 1, 0, 12), LOST)["through"]  # past the line, then lost: it still counts
     # Played over the line, but the other team got it.
     assert not after(NOTHING_YET, run(2, 3, 12, 12, team=2, who=20))["through"]
