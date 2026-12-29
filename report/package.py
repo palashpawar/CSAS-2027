@@ -103,7 +103,7 @@ choices = pd.read_csv(ROOT / "outputs/tables/review_choices.csv").groupby("leagu
 versions, below, whole = choices.size(), choices["effect"].apply(lambda e: (e < 0).sum()), choices["high"].apply(lambda h: (h < 0).sum())
 apart = pd.read_csv(ROOT / "outputs/tables/review_balance.csv").set_index(["group", "control"]).loc[("main", "toward_aim"), "raw"]
 quotes += [f"there is no gap over five seconds ({num(alone['effect'])} {span(alone)})", f"by {apart:.1f} standard deviations",
-           f"which give {num(same['effect'])} {span(same)}", f"does not explain it ({num(review['players'].loc[('too far away: position', 'WSL'), 'effect'])})",
+           f"which give {num(same['effect'])} {span(same)}", f"adjust for position ({num(review['players'].loc[('too far away: position', 'WSL'), 'effect'])})",
            f"nearly arrive ({num(ten[0])}) or was too far away ({num(ten[1])})", f"3-meter result {versions['Both']:,} ways",
            f"below zero in {whole['Both']:,} versions ({whole['NWSL']:,} for the NWSL alone)", f"show a gap of {num(planned(*FAR)['effect'])} {span(planned(*FAR))}"]
 near = [review["danger"].loc[("3 m or less: planned", l), "effect"] for l in ("NWSL", "WSL")]

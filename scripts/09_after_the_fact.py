@@ -1,4 +1,4 @@
-"""Numbers the report quotes that are not in the planned tables. Parts 1 and 3 were added AFTER the
+"""Numbers the report quotes that are not in the planned tables. Parts 1, 3 and 4 were added AFTER the
 held-out results were seen, so they are exploratory.
 
 Usage: .venv/bin/python scripts/09_after_the_fact.py   (after 06; prints aggregates only)
@@ -81,3 +81,15 @@ top = table[table["times"] == 1].sort_values("left", ascending=False).head(6)
 print((top.assign(going=100 * top["going"], outcome=100 * top["outcome"]).round(2)).to_string(index=False))
 worst = top["control"].iloc[0]
 print(table[table["control"] == worst][["control", "times", "left", "high"]].round(2).to_string(index=False))
+
+print("4. Is anyone in both the far group and the in-reach group?")
+wide = E.decisions(d0, gap=E.FAR[:2])
+far = wide[wide["short"] > E.FAR[2]]                              # the planned check: 16 to 35 m away AND more than 8 m short
+assert far.index.intersection(q.index).empty, "a pass is in both groups"
+for name, ours in (("NWSL", ["NWSL held out"]), ("WSL", ["WSL"]), ("both", ["NWSL held out", "WSL"])):
+    w, k = wide[wide["split"].isin(ours)], far[far["split"].isin(ours)]
+    print(f"   {name}: {len(w)} were 16 to 35 m away, {(w['short'] <= E.REACH).sum()} of them could get within 6 m; the 8 m rule leaves {len(k)}, "
+          f"{(k['short'] <= E.REACH).sum()} of them within 6 m. As planned {ci(E.effect(k, 'through'))}")
+    for speed in (6, 7, 8):                                       # leave out anyone who could get within 6 m by running faster
+        v = k[k["gap"] - speed * k["flight"] > E.REACH]
+        print(f"      also out of reach at {speed} m/s: {len(v)} left ({v['go'].sum()} went), {ci(E.effect(v, 'through'))}")

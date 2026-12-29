@@ -123,3 +123,20 @@ exploratory like the rest.
   outcome was never affected. It was, by the same mistake: `corrections.md` has the fix and what it changed.
 - The interval I used to give for "in reach against out of reach" treated the two groups as independent, though they come from the same matches. Fixed too: -3.0 [-7.2, +1.1], so still not
   confirmed.
+
+## Added December 29: does the far group overlap with "in reach"?
+
+No. A far defender has to start 16 to 35 m away **and** finish more than 8 m short at 5 m/s, as planned. In reach means 6 m short or less. No pass is in both.
+Without the 8 m rule, 262 of the 2,938 defenders 16 to 35 m away (156 of 1,825 in the NWSL, 106 of 1,113 in the WSL) would also have been in reach.
+
+Leaving out everyone in reach at 5 m/s therefore changes nothing. I also left out everyone who would be in reach if they ran faster. This is exploratory:
+
+| Far group | NWSL | WSL | Both | Passes left |
+|---|---|---|---|---|
+| As planned | -3.9 [-11.3, +3.5] | -11.7 [-20.3, -3.1] | -7.1 [-12.8, -1.3] | 2,093 |
+| Also out of reach at 6 m/s | -4.0 [-11.7, +3.7] | -11.2 [-20.0, -2.5] | -7.0 [-13.0, -1.1] | 2,048 |
+| Also out of reach at 7 m/s | +3.4 [-5.5, +12.2] | -10.5 [-22.8, +1.8] | -2.5 [-10.0, +5.0] | 1,341 |
+| Also out of reach at 8 m/s | +4.6 [-7.0, +16.3] | -8.1 [-24.4, +8.2] | +0.1 [-9.9, +10.2] | 778 |
+
+The combined gap shrinks as the group gets harder to reach, but the WSL one stays large and too few passes are left to settle it. The check still counts against the
+WSL result. From `scripts/09_after_the_fact.py`, part 4.
