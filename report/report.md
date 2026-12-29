@@ -136,7 +136,7 @@ Starting distance & 5.5 m & 8 m & 10.5 m & 13 m \\
 
 Five meters per second is a yardstick. Defenders in this group who went closed at about 2.7 m/s and were typically 4 meters away at the touch.
 
-\newpage
+\clearpage
 
 **In the film room.** The offline tool (`tool/go_or_hold.html`) does this calculation and keeps a clip log (Figure 5).
 
