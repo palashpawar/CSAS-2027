@@ -2,10 +2,13 @@
 and what does going cost? Everything here was added after the main results were seen, so it is exploratory.
 
 Usage: .venv/bin/python scripts/12_review.py            all parts (after 06 and 11), about two minutes
-       .venv/bin/python scripts/12_review.py A          one part: A definitions, B team or defender, C the cost of going, D and E follow-ups
+       .venv/bin/python scripts/12_review.py A          one part: A definitions, B team or defender, C the cost of going, D and E follow-ups,
+                                                               F who the defender is, before she could arrive, every combination of choices
 Writes outputs/tables/review_*.csv (aggregates only).
 """
+import json
 import sys
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +18,7 @@ from sklearn.linear_model import LogisticRegression
 import _path  # noqa: F401
 
 from csas import effects as E, measure
-from csas.config import PROCESSED, TABLES
+from csas.config import PROCESSED, RAW, TABLES
 from csas.routes import routes
 
 EXPLORE, NWSL, WSL = "NWSL exploration", "NWSL held out", "WSL"
@@ -449,6 +452,68 @@ def part_e(d, pp):
     show(t)
 
 
+# --- F. who the defender is, before she could arrive, and every combination of choices (third addendum) -----------------
+def position(d):
+    """The defender's position group, from the match sheet."""
+    out = pd.Series(index=d.index, dtype=object)
+    for m, k in d.groupby("match_id"):
+        roles = {p["id"]: p.get("player_role") or {} for p in json.loads((RAW / str(m) / "match.json").read_text())["players"]}
+        out[k.index] = [roles.get(i, {}).get("position_group") or roles.get(i, {}).get("acronym") or "unknown" for i in k["defender_id"]]
+    return out
+
+
+def dummies(q, *cols):
+    return E.context(q).join([pd.get_dummies(q[c], prefix=c, drop_first=True, dtype=float) for c in cols])
+
+
+def many_effects(q, X, outcomes):
+    """Like effects.effect, for several outcomes at once."""
+    X = X.loc[:, X.std() > 0]
+    Z = np.column_stack([q["go"], np.ones(len(q)), (X - X.mean()) / X.std()]).astype(float)
+    Y = 100 * np.asarray(outcomes, float).T
+    A = np.linalg.pinv(Z.T @ Z)
+    b = A @ Z.T @ Y
+    pull = pd.DataFrame((Y - Z @ b) * (Z @ A[0])[:, None]).groupby(q["match_id"].to_numpy()).sum().to_numpy()
+    return b[0], np.sqrt((pull ** 2).sum(0) * len(pull) / (len(pull) - 1))
+
+
+def part_f(d):
+    d = d[d["split"] != EXPLORE]
+    d = d.assign(position=position(d))
+    q, far = E.decisions(d), far_group(d)
+    q = q[q["short"] <= E.REACH]
+    print("   share who go, by position:", (100 * q.groupby("position")["go"].mean()).round(0).to_dict())
+    rows = []
+    for name, k in (("main result", q), ("3 m or less", q[q["short"] <= CLOSE]), ("too far away", far)):
+        rows += by_league(f"{name}: planned", k) + by_league(f"{name}: position", k, controls=lambda v: dummies(v, "position"))
+        if name != "too far away":
+            rows += by_league(f"{name}: same defender, same receiver", k, controls=lambda v: dummies(v, "defender_id", "receiver_id"))
+    for speed in (5, 3):
+        k = far.assign(early=far["cross_s"] < far["short"] / speed)
+        rows += [r | {"hold_rate": 100 * k.loc[~k["go"] & k["split"].isin(LEAGUES[r["league"]]), "early"].mean()}
+                 for r in by_league(f"too far away: through before she could arrive at {speed} m/s", k, "early")]
+    t = pd.DataFrame(rows)
+    t.to_csv(TABLES / "review_players.csv", index=False)
+    show(t), print(t[t["hold_rate"].notna()][["check", "league", "hold_rate"]].round(1).to_string(index=False))
+
+    rows = []
+    for go, hold, run, close, (c_label, controls) in product((1.5, 2, 2.5), (0.5, 1), (4, 5, 6), (2, 3, 4),
+                                                            (("planned", E.context), ("movement", fuller), ("movement and danger", danger))):
+        k = E.decisions(d, go=go, hold=hold, run=run)
+        k = k[k["short"] <= close]
+        for league, parts in LEAGUES.items():
+            v = k[k["split"].isin(parts)]
+            asks = list(product((5, 10, 15), (4, 5, 6)))
+            b, se = many_effects(v, controls(v), [v[{5: "cross5_s", 10: "cross_s", 15: "cross15_s"}[m]] <= w for m, w in asks])
+            rows += [{"league": league, "go": go, "hold": hold, "run": run, "close": close, "controls": c_label, "meters": m, "seconds": w,
+                      "n": len(v), "effect": e, "low": e - 1.96 * x, "high": e + 1.96 * x} for (m, w), e, x in zip(asks, b, se)]
+    t = pd.DataFrame(rows)
+    t.to_csv(TABLES / "review_choices.csv", index=False)
+    print(t.groupby("league", sort=False).agg(versions=("effect", "size"), below_zero=("effect", lambda e: (e < 0).sum()), interval_below=("high", lambda h: (h < 0).sum()),
+                                              smallest=("effect", "max"), median=("effect", "median"), largest=("effect", "min"),
+                                              fewest_passes=("n", "min"), most_passes=("n", "max")).round(1).to_string())
+
+
 def _tail(z):
     from math import erfc, sqrt
     return 0.5 * erfc(z / sqrt(2))
@@ -456,13 +521,14 @@ def _tail(z):
 
 if __name__ == "__main__":
     pd.set_option("display.width", 250), pd.set_option("display.max_colwidth", 70)
-    parts = sys.argv[1:] or ["A", "B1", "B2", "B3", "B4", "C", "D", "E"]
+    parts = sys.argv[1:] or ["A", "B1", "B2", "B3", "B4", "C", "D", "E", "F"]
     d = load()
     pp = pd.read_parquet(PROCESSED / "pp.parquet", columns=["match_id", "period", "frame_start", "frame_end", "team_id", "player_id"]) if {"C", "D", "E"} & set(parts) else None
     for p, (title, run) in {"A": ("A. Definitions and falsification checks", lambda: part_a(d)), "B1": ("B. Fade with distance", lambda: part_b_curve(d)),
                             "B2": ("B. When the gap opens", lambda: part_b_time(d)), "B3": ("B. Teammates too far away to matter", lambda: part_b_team(d)),
                             "B4": ("B. Balance and influence", lambda: part_b_balance(d)), "C": ("C. What going costs", lambda: part_c(d, pp)),
                             "D": ("D. Follow-ups, written after A to C", lambda: part_d(d, pp)),
-                            "E": ("E. Danger in her lane", lambda: part_e(d, pp))}.items():
+                            "E": ("E. Danger in her lane", lambda: part_e(d, pp)),
+                            "F": ("F. Who she is, before she could arrive, every combination of choices", lambda: part_f(d))}.items():
         if p in parts:
             print(f"\n{title}"), run()

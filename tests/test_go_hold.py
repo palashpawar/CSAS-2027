@@ -81,7 +81,7 @@ pd.DataFrame([r for m in matches for r in make_match(*m)]).to_parquet(PROCESSED 
 run = lambda script, *parts: [sys.executable, "-W", "ignore", str(ROOT / "scripts" / script), *parts]
 for script in ("06_go_hold.py", "07_teams.py", "11_details.py"):
     subprocess.run(run(script), check=True, env=os.environ)
-together = [subprocess.Popen(run("12_review.py", *parts), env=os.environ | {"OMP_NUM_THREADS": "2"}) for parts in (("A", "B1", "C"), ("B2", "B3", "B4", "E"), ("D",))]
+together = [subprocess.Popen(run("12_review.py", *parts), env=os.environ | {"OMP_NUM_THREADS": "2"}) for parts in (("A", "B1", "C"), ("B2", "B3", "B4", "E"), ("D", "F"))]
 assert not any([p.wait() for p in together]), "part of the review failed"
 subprocess.run(run("08_go_figures.py"), check=True, env=os.environ)
 
@@ -98,6 +98,15 @@ side = pd.read_csv(TABLES / "review_followups.csv").set_index(["check", "league"
 for where, planted in (("her side", EFFECT), ("the other side", 0)):
     e = side.loc[(f"D1 through on {where}: planned", "Both")]
     assert abs(e["effect"] - planted) < 2.5 * e["se"], f"the review missed what was planted on {where}"
+
+# Part F: the version with my choices has to match the ordinary estimate, and nothing was planted before a far defender could arrive
+who, choices = pd.read_csv(TABLES / "review_players.csv").set_index(["check", "league"]), pd.read_csv(TABLES / "review_choices.csv")
+mine = choices.query("league == 'Both' and go == 2 and hold == 1 and run == 5 and close == 3 and controls == 'planned' and meters == 10 and seconds == 5")
+close = who.loc[("3 m or less: planned", "Both")]
+assert len(choices) == 3 * 1458 and len(mine) == 1 and np.allclose(mine[["effect", "low", "high"]], close[["effect", "low", "high"]].astype(float)), "two routes to one estimate disagree"
+assert abs(close["effect"] - EFFECT) < 2.5 * close["se"], "the close estimate missed the planted effect"
+early = who.loc[("too far away: through before she could arrive at 5 m/s", "Both")]
+assert abs(early["effect"]) <= 2.5 * early["se"], "found a gap before a far defender could arrive"
 
 # The locked 3-meter test: refuses while nothing is new, then finds the planted effect once 50 matches count as new
 step = [sys.executable, "-W", "ignore", str(ROOT / "scripts" / "10_new_matches.py")]

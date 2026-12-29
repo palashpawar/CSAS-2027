@@ -67,7 +67,7 @@ for ax, goes in zip(axes, (True, False)):
         arrow(ax, start, end + 0.55 * way, HER)
         dot(ax, end, defender=True)
         ax.text(-1.4, 3.1, f"{pace['left_m']:.0f} m away\nat the touch", ha="center", fontsize=9, color=INK, va="bottom")
-        ax.text(start[0] - 0.4, start[1] + 2.9, "space she left", ha="center", fontsize=9, color=HER)
+        ax.text(start[0] - 1.2, start[1] + 2.9, "space she left", ha="center", fontsize=9, color=HER)
     else:
         dot(ax, start, defender=True)
         ax.text(-0.2, 3.1, "time to turn", ha="center", fontsize=9, color=INK, va="bottom")
@@ -76,31 +76,41 @@ for ax, goes in zip(axes, (True, False)):
     ax.set_title("Go: close the receiver, leave the space" if goes else "Hold: keep the space, let her turn", fontsize=10.5, loc="left", color=INK)
 save(fig, "go1_decision")
 
-# 3. The gap at every distance, only where each league has at least 20 passes of both kinds in that meter -----------------------
-curve, support = pd.read_csv(TABLES / "review_curve.csv"), pd.read_csv(TABLES / "review_support.csv")
-fig, axes = plt.subplots(2, 2, figsize=(6.4, 3.6), sharex=True, sharey="row", gridspec_kw={"height_ratios": [4.2, 1], "wspace": 0.07, "hspace": 0.1})
-for k, (league, color) in enumerate((("NWSL", NWSL), ("WSL", WSL))):
-    n = support[support["league"] == league]
-    q = curve[(curve["league"] == league) & (curve["controls"] == "planned") & curve["short"].between(n["short"].min() - 0.5, n["short"].max() + 0.5)]
-    ax = axes[0, k]
-    ax.axvspan(-4, 3, color=RULE, alpha=0.5, lw=0)
-    ax.fill_between(q["short"], q["low"], q["high"], color=color, alpha=0.2, lw=0)
-    ax.plot(q["short"], q["effect"], color=color, lw=2.2)
-    ax.axhline(0, color=INK, lw=0.9)
-    ax.set_title(league, fontsize=11, loc="left", color=INK)
-    ax.set_ylim(-20, 14)
-    ax.tick_params(bottom=False)
-    axes[1, k].bar(n["short"], n["held"] + n["went"], width=0.86, color=FAINT)
-axes[0, 0].set_xlim(-4, 13)
-axes[1, 0].set_xticks([-3, 0, 3, 6, 9, 12])
-axes[0, 0].set_ylabel("Played through, go minus hold\n(percentage points)")
-axes[1, 0].set_ylabel("Passes")
-for ax in axes[0]:
-    ax.text(-3.7, 13, "could get\nwithin 3 m", fontsize=9, color=SOFT, va="top")
-    ax.text(12.8, 13, "more after going", fontsize=9, color=SOFT, va="top", ha="right")
-    ax.text(-3.7, -19.3, "less after going", fontsize=9, color=SOFT, va="bottom")
-fig.align_ylabels(axes[:, 0])
-fig.supxlabel("Meters short of the receiver at the first touch, running at 5 m/s", fontsize=10, color=SOFT, y=-0.03)
+# 3. The gap at every distance, above a strip of pitch that shows what the distance means. Drawn where each league has at least
+# 20 passes of both kinds in that meter -------------------------------------------------------------------------------------
+curve = pd.read_csv(TABLES / "review_curve.csv").query("controls == 'planned'")
+support = pd.read_csv(TABLES / "review_support.csv").set_index(["league", "short"])[["held", "went"]].sum(axis=1).unstack("league").dropna()
+curve = curve[curve["short"].between(support.index.min() - 0.5, support.index.max() + 0.5)]
+fig, (ax, strip, bars) = plt.subplots(3, 1, figsize=(6.9, 4.9), sharex=True, gridspec_kw={"height_ratios": [5.2, 1.1, 0.9], "hspace": 0.05})
+q = curve[curve["league"] == "Both"]
+ax.fill_between(q["short"], q["low"], q["high"], color=HER, alpha=0.13, lw=0)
+for league, color, width in (("NWSL", NWSL, 1.5), ("WSL", WSL, 1.5), ("Both", HER, 3)):
+    q = curve[curve["league"] == league]
+    ax.plot(q["short"], q["effect"], color=color, lw=width, solid_capstyle="round")
+    ax.text(q["short"].iloc[-1] + 0.25, q["effect"].iloc[-1] + (0.9 if league == "NWSL" else 0), league, fontsize=10, color=INK, va="center")
+ax.plot([-4, q["short"].iloc[-1]], [0, 0], color=INK, lw=0.9)
+ax.set(xlim=(-4, 13.6), ylim=(-13, 13), yticks=[-10, -5, 0, 5, 10])
+ax.set_ylabel("Played through, go minus hold\n(percentage points)")
+for x, head, body in ((-3.8, "Nearly there", "The attack got through\nless often when she went"), (3.6, "Late", "Neither choice\nclearly wins"),
+                      (8.2, "Too far away", "The WSL line dips where she can't\narrive. A warning, not advice")):
+    ax.text(x, 12.6, head, fontsize=10.5, color=HER, va="top", fontfamily="cmb10")
+    ax.text(x, 10.9, body, fontsize=9, color=SOFT, va="top", linespacing=1.25)
+strip.set(ylim=(-1, 1), yticks=[])
+strip.axvspan(-4, 13.6, color=GRASS, lw=0)
+strip.annotate("", (1.0, 0), (13.2, 0), arrowprops={"arrowstyle": "-|>", "color": HER, "lw": 1.1, "alpha": 0.5, "shrinkA": 0, "shrinkB": 0, "mutation_scale": 11})
+strip.scatter([3, 6, 9, 12], [0] * 4, s=95, color=HER, zorder=3, ec="white", lw=1.2)
+strip.scatter([0], [0], s=95, color="white", ec=INK, lw=1.4, zorder=3)
+strip.text(-0.65, 0, "receiver", fontsize=9, color=SOFT, ha="right", va="center")
+strip.text(7.5, 0.42, "where the defender would be at the first touch", fontsize=9, color=HER, ha="center", va="bottom")
+bars.bar(support.index, support.sum(axis=1), width=0.86, color=FAINT)
+bars.set_ylabel("Passes")
+bars.set_xticks([-3, 0, 3, 6, 9, 12])
+bars.set_xlabel("Meters short of the receiver, running at 5 m/s")
+for a in (ax, strip):
+    a.tick_params(bottom=False)
+    a.spines["bottom"].set_visible(False)
+strip.spines["left"].set_visible(False)
+fig.align_ylabels([ax, bars])
 save(fig, "go3_distance")
 
 # 4. Which side of the receiver the attack got through -----------------------------------------------------------------------
@@ -114,7 +124,7 @@ ax.plot([10, 10], [-8.5, 8.5], color=SOFT, lw=1, ls=(0, (4, 3)))
 arrow(ax, (-6.8, -3), (-0.8, -0.35), SOFT, ls="--", lw=1.1)
 dot(ax, (0, 0))
 dot(ax, start * 0.95, defender=True)
-ax.text(-0.4, 1.2, "receiver", ha="center", fontsize=9, color=SOFT)
+ax.text(-0.9, 0.9, "receiver", ha="right", fontsize=9, color=SOFT)
 ax.text(5.0, 6.9, "her side", ha="center", fontsize=9.5, color=HER)
 ax.text(5.0, -4.1, "the other side", ha="center", fontsize=9.5, color=SOFT)
 ax.text(10.4, -8.2, "10 m past", fontsize=8.5, color=SOFT, va="bottom")
@@ -142,14 +152,14 @@ t = pd.read_csv(TABLES / "go_tests.csv").query("split == 'All held out'").set_in
 s = pd.read_csv(TABLES / "go_sensitivity.csv").set_index("variant")
 def table(name):
     return pd.read_csv(TABLES / f"review_{name}.csv").query("league == 'Both'").set_index("check")
-defs, more, weighted = table("definitions"), table("followups"), table("overlap")
+defs, more, weighted, who = table("definitions"), table("followups"), table("overlap"), table("players")
 wald = lambda e, se: (e, e - 1.96 * se, e + 1.96 * se)
 own = lambda r: (r["effect"], r["low"], r["high"])
 h1 = t.loc["H1 in reach: played through"]
 groups = [
     ("Set in advance", INK, "o", [("Main result", wald(h1["effect"], h1["se"])), ("Boosted trees", wald(h1["doubly_robust"], h1["dr_se"]))]),
     ("Done other ways", SOFT, "o", [
-        ("Same teams and opponents", wald(*s.loc["Team and opponent fixed effects", ["effect", "se"]])),
+        ("Same defender, same receiver", own(who.loc["main result: same defender, same receiver"])),
         ("Overlap weights", own(weighted.loc["main: overlap-weighted"])),
         ("Pass time guessed at release", own(defs.loc["Travel time predicted at release"])),
         ("Running speed 4 m/s", wald(*s.loc["Running speed 4 m/s", ["effect", "se"]])),
@@ -159,9 +169,10 @@ groups = [
     ("Found afterwards", HER, "D", [
         ("Could get within 3 m", wald(*s.loc["In reach means 3 m or less short", ["effect", "se"]])),
         ("3 to 6 m short, within 3 s", own(more.loc["D3 3 to 6 m short, through within 3 s: planned"]))]),
-    ("Should be near zero, and aren't", "#c0392b", "X", [
+    ("Should be near zero", "#c0392b", "X", [
         ("Ground gained before the pass", wald(*t.loc["Falsification 1: ground gained before the pass", ["effect", "se"]])),
-        ("Defender too far away", wald(*t.loc["Falsification 2: too far away, played through", ["effect", "se"]]))]),
+        ("Defender too far away", wald(*t.loc["Falsification 2: too far away, played through", ["effect", "se"]])),
+        ("The same, before she could arrive", own(who.loc["too far away: through before she could arrive at 5 m/s"]))]),
 ]
 fig, ax = plt.subplots(figsize=(4.7, 3.9))
 y, ticks = 0, []

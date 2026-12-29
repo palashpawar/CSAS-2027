@@ -1,4 +1,4 @@
-# The Second Before the First Touch: When Defenders Go and When They Hold
+# The Press That Never Happened: Evaluating Defensive Decisions Before the First Touch
 
 Code for my CSAS 2027 Data Challenge entry. Coaches tell the nearest defender to close down *while the ball is
 traveling*. I test that instruction against holding, in the NWSL 2025 and WSL 2024/25, using SkillCorner event and
@@ -60,12 +60,13 @@ test. Tables go to `outputs/tables` and figures to `outputs/figures`.
 
 | In the report | Script | Output |
 |---|---|---|
-| Table 1 | `06_go_hold.py`; `12_review.py` for the stricter rows | `go_tests.csv`, `review_definitions.csv` |
+| Table 1 | `06_go_hold.py`; `12_review.py` for the exploratory rows | `go_tests.csv`, `review_definitions.csv`, `review_players.csv` |
 | Table 2 | none: distance = 3 m + 5 m/s x pass time | |
 | Figure 1, drawn by hand with typical distances | `12_review.py`, then `08_go_figures.py` | `review_pace.csv`, `go1_decision.pdf` |
 | Figure 2 | `06_go_hold.py`, `12_review.py`, then `08_go_figures.py` | `go2_checks.pdf` |
 | Figure 3, and the curve in the tool | `12_review.py`, then `08_go_figures.py` | `review_curve.csv`, `go3_distance.pdf` |
 | Figure 4 | `12_review.py`, then `08_go_figures.py` | `review_followups.csv`, `review_side_rates.csv`, `go4_side.pdf` |
+| Figure 5, the tool with three made-up clips | none: a picture of `tool/go_or_hold.html` | |
 | Team go rates (section 5) | `07_teams.py` | `go_reliability.csv` |
 | Hidden-factor check and the counts per match | `09_after_the_fact.py` | printed |
 | Every other review number in the text | `12_review.py` | `review_*.csv`, listed in `review_results.md` |
@@ -75,7 +76,7 @@ test. Tables go to `outputs/tables` and figures to `outputs/figures`.
 | File | What it does |
 |---|---|
 | `analysis_plan.md` | Definitions, hypotheses, confirmation rule, and the ideas tested and dropped |
-| `review_plan.md` | What I planned to check when I challenged the main result, with two additions I wrote along the way |
+| `review_plan.md` | What I planned to check when I challenged the main result, with three additions I wrote along the way |
 | `review_results.md` | Everything the review found, a diagram of what could mislead the comparison, and what I left out of the report |
 | `corrections.md` | Four corrections to my code, written before the rerun, and the main numbers before and after |
 | `requirements.txt`, `.env.example` | Packages to install, and a blank template for the SkillCorner login |
@@ -100,12 +101,12 @@ test. Tables go to `outputs/tables` and figures to `outputs/figures`.
 | `scripts/09_after_the_fact.py` | Two checks added after the results were seen, labeled as such, and descriptive numbers the report quotes |
 | `scripts/10_new_matches.py` | Runs the test in `next_test.md`, once, when at least 50 new matches are out |
 | `scripts/11_details.py` | Measures what the review needs from the tracking data: how everyone was moving, who the defender left, where the ball was |
-| `scripts/12_review.py` | The review in `review_plan.md`, in parts A to E |
+| `scripts/12_review.py` | The review in `review_plan.md`, in parts A to F |
 | `tool/go_or_hold.html` | Open in any browser, no setup: drag the defender, set the pass, play it, and see what the report found at that distance, with its uncertainty. It also keeps a list of clips you tag and saves it as a CSV; the list never leaves the browser. League averages only |
 | `tests/test_outcomes.py`, `tests/test_go_hold.py` | The two tests above |
 
-The GitHub repo also has a few files that aren't in the submission ZIP: `report/` holds the report's text and the script
-that builds the PDF and ZIP, and `earlier_project.md` lists the files from an earlier question I set aside.
+The GitHub repo also has a few files that aren't in the submission ZIP: `report/` holds the report's text and the scripts
+that build the PDF, the ZIP and the picture of the tool, and `earlier_project.md` lists the files from an earlier question I set aside.
 `decision_memo.md` says why I dropped it. None of the results in the report use them.
 
 ## Data handling
