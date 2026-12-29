@@ -41,13 +41,13 @@ $$Y_i = \alpha + \beta\,\mathrm{Go}_i + \mathbf{X}_i^{\top}\boldsymbol{\gamma} +
 
 \noindent where $Y_i$ is 1 if pass $i$ was played through and 0 otherwise, $\mathbf{X}_i$ holds the controls (some also squared), and $\beta$ is the gap we report. Standard errors are clustered by match. We repeat the estimate with a doubly robust method built on boosted trees, always fitted on other matches [9].
 
-Every control except travel time is measured at release. Unrecorded factors, such as a coach's instructions, could still bias the comparison, so we planned two checks that should be near zero if it is fair [10]: whether the attack had gained 10 meters in the five seconds *before* the pass, and the same comparison for defenders 16 to 35 meters away, who cannot arrive by the touch.
+Every control is measured at release except the pass's time, speed, and height. Unrecorded factors, such as a coach's instructions, could bias the comparison, so we planned two checks that should be near zero if it is fair [10]: whether the attack gained 10 meters in the five seconds *before* the pass, and the same gap for defenders 16 to 35 meters away, who cannot arrive by the touch.
 
 ### What Was Set in Advance
 
 We chose every definition using 50 NWSL matches, recorded them with our hypotheses, and only then analyzed the 205 matches behind every result below (111 NWSL, 94 WSL). We had used the NWSL events, and tracking from two of these matches, for an earlier question.
 
-A league counted as confirmed if its adjusted interval was entirely below zero and the ground gained before the pass showed no gap in the same direction. The far defenders were a warning only, because they can still arrive within the five seconds. Everything added after these results, including Sections 4.3 and 4.4, is exploratory. We also corrected a timing error in our code, which moved the combined gap from −4.1 to −3.4 (`corrections.md`).
+A league counted as confirmed if its adjusted interval was entirely below zero and the ground gained before the pass showed no gap in the same direction. The far defenders were a warning only, because they can still arrive within the five seconds. Everything added after these results, including Sections 4.3 and 4.4, is exploratory. Afterward, we also corrected a timing error that had counted some late progress, moving the combined gap from −4.1 to −3.4 (`corrections.md`).
 
 ## Results
 
@@ -84,7 +84,7 @@ Passes in reach & 7,333 & & 7,009 & \\
 \end{tabular}
 \end{table}
 
-The gap is modest. A team holds in reach about 17 times a match on camera and is played through on about 6. Even if the whole gap were causal, always going would prevent less than one. Two hypotheses failed: going in the defending third did not reduce shots, and we could not show a smaller gap out of reach.
+The gap is modest. A team holds in reach about 17 times a match on camera and is played through on about 6. Even if the whole gap were causal, always going would prevent less than one. Two hypotheses failed: we could not show fewer shots after going in the defending third, or a smaller gap out of reach.
 
 ### Testing the Result
 
@@ -96,9 +96,9 @@ The gap is modest. A team holds in reach about 17 times a match on camera and is
 
 **The two checks.** Neither came back at zero. When defenders went, the attack had more often just gained ground. This points the other way, so it passes our rule, and adjusting changes little.
 
-**The far defenders.** This is the most serious problem. If going worked by reaching the receiver early, defenders who could not arrive should show little gap. In the WSL they show a gap of −11.7 [−20.3, −3.1], larger than the main result, though imprecise. Position does not explain it (−10.3). This is the same league whose result we stand behind, so some or all of the main gap may reflect *when* defenders go, not what going achieves.
+**The far defenders.** This is the most serious problem. If going worked by reaching the receiver early, defenders who could not arrive in time should show little gap. In the WSL they show a gap of −11.7 [−20.3, −3.1], larger than the main result, though imprecise. Position does not explain it (−10.3). This is the same league whose result we stand behind, so some or all of the main gap may reflect *when* defenders go, not what going achieves.
 
-Two further results agree. We had committed to crediting the individual defender only if the gap faded with distance, and we could not show that (−2.7 points [−8.2, +2.4]). By ten seconds after the touch, the gap is similar whether she could nearly arrive (−8.5) or was too far away (−9.0). We therefore report an association, not an effect.
+Two further results agree. We had committed to crediting the individual defender only if the gap was clearly larger up close than far away, which we could not show (−2.7 points [−8.2, +2.4]). By ten seconds after the touch, the gap is similar whether she could nearly arrive (−8.5) or was too far away (−9.0). We therefore report an association, not an effect.
 
 A hidden factor twice as strong as distance, our most influential control, would bring zero into the combined interval [11].
 
@@ -138,9 +138,9 @@ Five meters per second is a yardstick. Defenders in this group who went closed a
 
 \clearpage
 
-**In the film room.** The offline tool (`tool/go_or_hold.html`) does this calculation and keeps a clip log (Figure 5).
+**In the film room.** The offline tool (`tool/go_or_hold.html`) does the Table 2 calculation and keeps a clip log (Figure 5).
 
-1. Pause at release and find the nearest defender who is not already closing.
+1. Pause at release and find the nearest outfield defender. Skip the clip if she is already closing.
 2. If she could have come within 3 meters but held, log the clip. Expect about 11 per team per match.
 3. Play five seconds. Note whether the attack got 10 meters past the receiver, and on which side. Look for a side that repeatedly gives way.
 

@@ -60,7 +60,7 @@ test. Tables go to `outputs/tables` and figures to `outputs/figures`.
 
 | In the report | Script | Output |
 |---|---|---|
-| Table 1 | `06_go_hold.py`; `12_review.py` for the exploratory rows | `go_tests.csv`, `review_definitions.csv`, `review_players.csv` |
+| Table 1 | `06_go_hold.py`; `12_review.py` for the exploratory rows | `go_tests.csv`, `review_definitions.csv`, `review_danger.csv` |
 | Table 2 | none: distance = 3 m + 5 m/s x pass time | |
 | Figure 1, drawn by hand with typical distances | `12_review.py`, then `08_go_figures.py` | `review_pace.csv`, `go1_decision.pdf` |
 | Figure 2 | `06_go_hold.py`, `12_review.py`, then `08_go_figures.py` | `go2_checks.pdf` |
