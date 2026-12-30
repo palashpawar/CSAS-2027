@@ -9,7 +9,7 @@ import pandas as pd
 from .. import measure
 from ..config import TABLES
 from ..decisions import GO, HOLD, LEAGUES, decisions, far_group, in_reach
-from ..effects import effect, interval, planned_controls
+from ..effects import as_text, effect, interval, planned_controls
 from ..routes import routes
 
 MOVEMENT = ["speed", "toward_aim", "vx", "block_vx", "spread", "line_x", "cover10"]
@@ -104,7 +104,7 @@ def by_league(
 def show(table: pd.DataFrame) -> None:
     """Prints estimates with their intervals, one column per league."""
     columns = zip(table["effect"], table["low"], table["high"], table["n"])
-    cells = [f"{e:+.1f} [{low:+.1f}, {high:+.1f}] n={n}" for e, low, high, n in columns]
+    cells = [f"{as_text(*estimate)} n={n}" for *estimate, n in columns]
     wide = table.assign(cell=cells).pivot_table(
         index="check", columns="league", values="cell", aggfunc="first", sort=False
     )

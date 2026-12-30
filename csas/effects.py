@@ -153,10 +153,16 @@ def interval(estimate: float, se: float) -> dict[str, float]:
     return {"effect": estimate, "low": estimate - margin, "high": estimate + margin}
 
 
+def as_text(estimate: float, low: float, high: float) -> str:
+    """An estimate and its interval as text, or N/A when there was nothing to compare."""
+    if np.isnan([estimate, low, high]).any():
+        return "N/A"
+    return f"{estimate:+.1f} [{low:+.1f}, {high:+.1f}]"
+
+
 def describe(estimate: float, se: float) -> str:
     """An estimate and its 95% interval as text."""
-    ends = interval(estimate, se)
-    return f"{estimate:+.1f} [{ends['low']:+.1f}, {ends['high']:+.1f}]"
+    return as_text(*interval(estimate, se).values())
 
 
 def match_bootstrap_means(

@@ -63,8 +63,32 @@ def _ground(reach: pd.DataFrame) -> None:
     show(table)
 
 
+def _inside_and_outside(
+    passes: pd.DataFrame, inside: pd.Series, controls: pd.DataFrame
+) -> tuple[float, float, float, float]:
+    """The effect inside a situation, the effect outside it, their difference and its standard
+    error."""
+    if passes.groupby([inside, "go"]).ngroups < 4:
+        # Without goes and holds on both sides the regression would still return a number.
+        return (np.nan,) * 4
+    applies, went = inside.to_numpy(float), passes["go"].to_numpy(float)
+    treatments = np.column_stack([went * applies, went * (1 - applies), applies])
+    points = 100 * passes["through"].to_numpy(float)
+    estimates, pulls = regression(treatments, points, controls, passes["match_id"])
+    gap, se = estimates[0] - estimates[1], clustered_se(pulls[0] - pulls[1])
+    return estimates[0], estimates[1], gap, se
+
+
+def _holm(p_values: pd.Series) -> pd.Series:
+    """Holm's correction for asking several questions. One without a p value was never tested, so
+    it isn't counted and stays missing."""
+    tested = p_values.dropna().sort_values()
+    times_left = np.arange(len(tested), 0, -1)
+    return (tested * times_left).clip(upper=1).cummax()
+
+
 def _when(reach: pd.DataFrame) -> None:
-    """When is holding defensible? Five things known at release, corrected for asking five times."""
+    """When is holding defensible? Five things known at release, corrected for asking about each."""
     situations = {
         "covered: a teammate goal-side within 10 m": reach["cover10"] > 0,
         "another attacker within 5 m of her": reach["mark_dist"] <= 5,
@@ -77,20 +101,15 @@ def _when(reach: pd.DataFrame) -> None:
     rows = []
     for check, applies in situations.items():
         for league, passes in leagues.items():
-            inside, went = applies[passes.index].to_numpy(float), passes["go"].to_numpy(float)
-            treatments = np.column_stack([went * inside, went * (1 - inside), inside])
-            points = 100 * passes["through"].to_numpy(float)
-            estimates, pulls = regression(treatments, points, controls[league], passes["match_id"])
-            gap, se = estimates[0] - estimates[1], clustered_se(pulls[0] - pulls[1])
+            inside = applies[passes.index]
+            within, without, gap, se = _inside_and_outside(passes, inside, controls[league])
             row = {"check": check, "league": league, "n": len(passes), "share": inside.mean()}
-            row |= {"with": estimates[0], "without": estimates[1]} | interval(gap, se)
+            row |= {"with": within, "without": without} | interval(gap, se)
             rows.append(row | {"p": erfc(abs(gap) / se / sqrt(2))})
     table = pd.DataFrame(rows)
-    both = table[table["league"] == "Both"].sort_values("p")
-    times_left = np.arange(len(both), 0, -1)
-    holm = np.maximum.accumulate(np.minimum(1, both["p"].to_numpy() * times_left))
-    table.loc[both.index, "holm_p"] = holm
+    table["holm_p"] = _holm(table.loc[table["league"] == "Both", "p"])
     save(table, "when")
     show(table)
     columns = ["check", "share", "with", "without", "p", "holm_p"]
-    print(table[table["league"] == "Both"][columns].round(3).to_string(index=False))
+    both = table.loc[table["league"] == "Both", columns]
+    print(both.round(3).to_string(index=False, na_rep="N/A"))

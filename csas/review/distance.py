@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from ..decisions import CLOSE, GAP, LEAGUES, REACH, WSL_TEST, decisions, test_matches
-from ..effects import planned_controls
+from ..effects import as_text, planned_controls
 from .common import Sample, by_league, movement_controls, of_league, save, show
 from .resampling import MatchProducts, independent_columns, match_draws
 
@@ -91,7 +91,7 @@ def run_curve(sample: Sample, n_boot: int = 1000) -> None:
     for label, table in contrasts.groupby("controls", sort=False):
         print(label, "controls")
         show(table)
-    print(cutoffs.round(4).to_string(index=False))
+    print(cutoffs.round(4).to_string(index=False, na_rep="N/A"))
     _support(test_matches(every))
 
 
@@ -196,7 +196,10 @@ def run_time(sample: Sample) -> None:
     save(table, "time")
     both = table[table["league"] == "Both"]
     columns = zip(both["effect"], both["low"], both["high"], both["hold_rate"])
-    cells = [f"{e:+.1f} [{low:+.1f}, {high:+.1f}] of {rate:.0f}" for e, low, high, rate in columns]
+    cells = [
+        as_text(*estimate) + ("" if np.isnan(rate) else f" of {rate:.0f}")
+        for *estimate, rate in columns
+    ]
     print(
         both.assign(cell=cells).pivot(index="seconds", columns="check", values="cell").to_string()
     )

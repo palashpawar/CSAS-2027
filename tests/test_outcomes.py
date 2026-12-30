@@ -1,16 +1,18 @@
-"""Small worked cases for the timing and place of what happens after the first touch. Needs no
-challenge data.
+"""Small worked cases for the timing and place of what happens after the first touch, and for
+comparisons that can't be made. Needs no challenge data.
 
 Usage: .venv/bin/python tests/test_outcomes.py   (a few seconds)
 In every case the first touch is at 0 s, the attack (team 1) goes towards +x and the aim is at
 x = 0, so the line is at x = 10.
 """
 
+import io
 import os
 import sys
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -24,11 +26,12 @@ os.environ.update(
 sys.path.insert(0, str(ROOT))
 from csas import measure  # noqa: E402
 from csas.approach import completed_passes  # noqa: E402
-from csas.decisions import seconds_to_arrive  # noqa: E402
-from csas.effects import difference, effect  # noqa: E402
-from csas.config import RAW  # noqa: E402
+from csas.decisions import NWSL_TEST, WSL_TEST, seconds_to_arrive  # noqa: E402
+from csas.effects import CONTROLS, describe, difference, effect  # noqa: E402
+from csas.config import RAW, TABLES  # noqa: E402
 from csas.matches import REPORT, hashed, require_report_matches  # noqa: E402
 from csas.outcomes import control, gained_before, outcomes  # noqa: E402
+from csas.review import cost, distance  # noqa: E402
 from csas.routes import mark_gets_ball, routes  # noqa: E402
 
 TOUCH = 1000  # frame of the first touch
@@ -327,6 +330,107 @@ def test_shared_matches():
     (one, one_se), (two, two_se) = (effect(g, "through", c) for g, c in zip(groups, controls))
     gap, se = difference(*groups, "through", *controls)
     assert np.isclose(gap, one - two) and np.isclose(se, np.hypot(one_se, two_se), rtol=0.03)
+
+
+def made_up_choices():
+    """3,000 choices in 60 matches. Going takes 30 points off when she is covered and nothing when
+    she isn't."""
+    rng, n = np.random.default_rng(0), 3000
+    passes = pd.DataFrame(rng.normal(size=(n, len(CONTROLS))), columns=CONTROLS)
+    passes["match_id"] = np.arange(n) % 60
+    passes["split"] = np.where(passes["match_id"] < 30, NWSL_TEST, WSL_TEST)
+    passes["go"], covered = rng.random(n) < 0.5, rng.random(n) < 0.5
+    passes["cover10"] = covered.astype(int)
+    passes["goal_side"] = rng.random(n) < 0.5
+    passes["mark_dist"], passes["aim_y"] = rng.uniform(1, 12, n), rng.uniform(-34, 34, n)
+    passes["through"] = rng.random(n) < np.where(passes["go"] & covered, 0.2, 0.5)
+    return passes
+
+
+def in_situations(passes):
+    """The review's table of situations, by check and league, and everything it printed."""
+    printed = io.StringIO()
+    with redirect_stdout(printed):
+        cost._when(passes)
+    table = pd.read_csv(TABLES / "review_when.csv").set_index(["check", "league"])
+    return table, printed.getvalue()
+
+
+def holm_by_hand(p_values):
+    corrected, highest = {}, 0
+    for place, (check, p) in enumerate(sorted(p_values.items(), key=lambda item: item[1])):
+        highest = max(highest, min(1, p * (len(p_values) - place)))
+        corrected[check] = highest
+    return corrected
+
+
+def assert_holm(table, tested):
+    both = table.xs("Both", level="league")
+    assert both["p"].notna().sum() == both["holm_p"].notna().sum() == tested
+    for check, corrected in holm_by_hand(both["p"].dropna().to_dict()).items():
+        assert np.isclose(both.loc[check, "holm_p"], corrected), check
+
+
+COVERED = "covered: a teammate goal-side within 10 m"
+ESTIMATES = ["with", "without", "effect", "low", "high", "p"]
+
+
+def test_situations():
+    """With goes and holds on both sides, all five are compared and the planted gap is found."""
+    table, printed = in_situations(made_up_choices())
+    assert table[ESTIMATES].notna().all(axis=None) and "N/A" not in printed
+    assert_holm(table, tested=5)
+    covered = table.loc[(COVERED, "Both")]
+    assert covered["low"] < -30 < covered["high"] and covered["holm_p"] < 0.001
+
+
+def test_situations_that_cannot_be_compared():
+    """If nobody went, or nobody held, on one side of a situation, it is unavailable. The others
+    keep their estimates and are corrected for four questions, not five."""
+    passes = made_up_choices()
+    whole, _ = in_situations(passes)
+    covered = passes["cover10"] > 0
+    for label, changed in {
+        "no goes inside": passes.assign(go=passes["go"] & ~covered),
+        "no holds inside": passes.assign(go=passes["go"] | covered),
+        "no goes outside": passes.assign(go=passes["go"] & covered),
+        "no holds outside": passes.assign(go=passes["go"] | ~covered),
+        "nobody outside": passes.assign(cover10=1),
+        "nobody inside": passes.assign(cover10=0),
+    }.items():
+        table, printed = in_situations(changed)
+        assert table.loc[COVERED, [*ESTIMATES, "holm_p"]].isna().all(axis=None), label
+        others = table.drop(index=COVERED, level="check")[ESTIMATES]
+        assert others.notna().all(axis=None), label
+        assert_holm(table, tested=4)
+        assert "N/A" in printed and "nan" not in printed.lower(), label
+        if label.startswith("nobody"):  # only the situation changed, so the others can't move
+            assert np.allclose(others, whole.drop(index=COVERED, level="check")[ESTIMATES]), label
+
+
+def test_situation_missing_in_one_league():
+    """Only that league is unavailable. Both leagues together still count as a fifth question."""
+    passes = made_up_choices()
+    no_goes = (passes["split"] == WSL_TEST) & (passes["cover10"] > 0)
+    table, _ = in_situations(passes.assign(go=passes["go"] & ~no_goes))
+    missing = table.loc[COVERED, ESTIMATES].isna().all(axis=1)
+    assert missing.to_dict() == {"NWSL": False, "WSL": True, "Both": False}
+    assert_holm(table, tested=5)
+
+
+def test_nothing_to_compare_prints_as_unavailable():
+    passes = made_up_choices().assign(go=True)
+    table, printed = in_situations(passes)
+    assert table[[*ESTIMATES, "holm_p"]].isna().all(axis=None)
+    assert "N/A" in printed and "nan" not in printed.lower()
+
+    timed, printed = passes.assign(short=0.0, cross_s=2.0), io.StringIO()
+    with redirect_stdout(printed):
+        distance.run_time(SimpleNamespace(reach=timed, far=timed))
+    assert "N/A" in printed.getvalue() and "nan" not in printed.getvalue().lower()
+
+    assert describe(np.nan, np.nan) == describe(1.0, np.nan) == "N/A"
+    assert describe(-2.5, 1.0) == "-2.5 [-4.5, -0.5]"
 
 
 def test_stale_table_is_refused():

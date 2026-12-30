@@ -29,7 +29,8 @@ python -m venv .venv
 ```
 
 - `test_outcomes.py` takes seconds. It checks worked cases, such as the ball getting 10 meters past after 4.9, 5.0
-  and 5.1 seconds, and compares the timing code with a slower version written separately.
+  and 5.1 seconds, and compares the timing code with a slower version written separately. It also checks that a
+  comparison with nobody on one side is reported as unavailable (N/A), not as a number.
 - `test_go_hold.py` takes a few minutes. It makes up 60 matches in which going has a known effect and the raw
   comparison is misleading, runs the whole analysis on them, and fails unless the known effect comes back.
 
