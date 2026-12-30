@@ -1,7 +1,8 @@
 """Does going pay? Adjusted differences between going and holding, with standard errors clustered by
 match.
 
-`effect` is the main estimate: a linear regression on everything known when the pass was played.
+`effect` is the main estimate: a linear regression on the situation at release plus the pass's
+flight time, speed and height, which are not known until it has been played.
 `aipw` is the check that the answer does not depend on that linear form. Both compare defenders in
 similar situations; neither can rule out something the defender saw and the data does not record.
 """

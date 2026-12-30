@@ -88,7 +88,8 @@ def _holm(p_values: pd.Series) -> pd.Series:
 
 
 def _when(reach: pd.DataFrame) -> None:
-    """When is holding defensible? Five things known at release, corrected for asking about each."""
+    """When is holding defensible? Five situations, from positions and movement at release and
+    where the receiver was heading, corrected for asking about each."""
     situations = {
         "covered: a teammate goal-side within 10 m": reach["cover10"] > 0,
         "another attacker within 5 m of her": reach["mark_dist"] <= 5,

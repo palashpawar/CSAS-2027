@@ -89,8 +89,8 @@ def _pace(reach: pd.DataFrame) -> None:
 
 
 def _with_predicted_flight(passes: pd.DataFrame) -> pd.DataFrame:
-    """Redo the aim, the distance and the reach with a travel time predicted, from the planning
-    matches, by what can be seen at release."""
+    """Redo the aim, the distance and the reach with a travel time predicted from the pass's length
+    at release, its height and its completion probability, fitted on the planning matches."""
     length = np.hypot(passes["recv_x"] - passes["x_end"], passes["recv_y"] - passes["y_end"])
     high = passes["high_pass"].astype("boolean").fillna(False).astype(float)
     ease = passes["player_targeted_xpass_completion"]

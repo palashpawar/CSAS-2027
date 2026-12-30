@@ -51,7 +51,7 @@ A league counted as confirmed if its adjusted interval was entirely below zero a
 
 ### Main Result
 
-In both leagues the attack played through less often when the defender went (Table 1). The WSL meets the planned rule. The NWSL just misses it: its interval includes zero, though it passed before SkillCorner's revision ([−4.9, −0.1]).
+In both leagues the attack played through less often when the defender went (Table 1). The primary finding met the prespecified confirmation criterion in the WSL but did not replicate in the NWSL, whose interval includes zero. The NWSL met it before SkillCorner's revision ([−4.9, −0.1]).
 
 \begin{table}[H]
 \centering\small

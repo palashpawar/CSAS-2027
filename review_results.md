@@ -30,7 +30,8 @@ flowchart LR
   C --> Y
 ```
 
-- **Confounders** (left): 22 are controlled, all measured at release except travel time.
+- **Confounders** (left): 22 are controlled. Three describe the pass itself and aren't measured at release: its travel time, speed and height. Distances and positions that use where
+  the receiver was heading also depend on the real travel time. The rest are measured at release or in the half-second before. `analysis_plan.md` names only the travel time, which was incomplete.
 - **After the decision** (right): the receiver's real position and teammates' later movement could be results of going, so neither is in the main
   model. That is why distance is measured to where the receiver was heading. Teammates' movement appears only as a check.
 - **Selection:** only completed passes and players on camera. If going spoils passes, those cases are missing. I can't fix that, and I can't sign it.
@@ -48,7 +49,7 @@ able to "go". Half the "uncommitted" defenders were moving faster than 1.5 m/s i
 | As planned | -2.3 [-4.8, +0.1] | -4.3 [-7.0, -1.6] | -3.4 [-5.2, -1.5] |
 | Holds that didn't back off | -1.4 [-4.0, +1.1] | -4.0 [-6.6, -1.4] | -2.8 [-4.6, -1.0] |
 | **The rule I wrote** (that, plus possible cases, plus movement controls) | **-1.8 [-4.5, +0.9]** | **-3.7 [-6.6, -0.8]** | -3.0 [-4.9, -1.0] |
-| Travel time guessed from what is visible at release | -4.0 | -4.9 | -4.5 [-6.3, -2.8] |
+| Travel time guessed from the pass's length at release, height and difficulty | -4.0 | -4.9 | -4.5 [-6.3, -2.8] |
 | Moving slower than 1.5 m/s in any direction | -0.9 [-4.4, +2.5] | -2.4 [-6.1, +1.2] | -1.9 [-4.3, +0.6] |
 
 **The rule was missed in the NWSL, so I rewrote the claim.** Defenders who went closed at 2.7 m/s (median), not 5. Among those who could get within 3 m

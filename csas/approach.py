@@ -3,9 +3,10 @@ defender close them down while the ball travels, or hold?
 
 One row per completed open-play pass. The clock has two ticks, both from the event data: `release`
 (the passer's possession ends) and `touch` (the receiver's begins). Context is measured at release
-or in the half-second before it. The decision is what the defender does between the two ticks.
-Outcomes (csas/outcomes.py) count only from the touch. Coordinates are flipped so the attack goes
-towards +x."""
+or in the half-second before it, except the flight time, which is only known at the touch. The aim
+uses it too, and so does every distance to the aim. The decision is what the defender does between
+the two ticks. Outcomes (csas/outcomes.py) count only from the touch. Coordinates are flipped so the
+attack goes towards +x."""
 
 from typing import Any
 
@@ -81,8 +82,9 @@ def approaches(passes: pd.DataFrame, match_id: int, frames: dict[int, dict]) -> 
     Passes are skipped when a frame, the passer, the receiver or enough defenders aren't tracked.
 
     aim          where the receiver is heading: their position at release carried on at their speed
-                 for the flight. Known at release, so unlike the actual receiving point it cannot be
-                 a response to the defender. aim_x, aim_y are its coordinates
+                 for the real flight time. It ignores how they move after release, so unlike the
+                 actual receiving point it doesn't follow their response to the defender. aim_x,
+                 aim_y are its coordinates
     gap          meters from the defender to the aim; gap2: from the second-nearest to the receiver
     pass_len     meters from the passer to the aim
     rate         the decision: meters per second made up towards the aim while the ball travels
