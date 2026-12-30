@@ -121,3 +121,40 @@ zero, that is not a pass, and I give the interval and how often it happened.
 
 By the rule, the combined interval includes zero, so the abstract stays as it is and this is not a pass. It is a worse sign than before, though: both leagues now lean the
 way the main result does, before she could have arrived at that speed. That fits the far-defender failure, which is why the report claims an association and not an effect.
+
+# SkillCorner revised seven matches, December 30, 2026
+
+## 6. New files for matches I had already used
+
+This isn't a mistake in my code. While testing the download script I fetched all 255 matches again and compared them with the copies I had saved between October and
+December. Events and tracking were identical in 248. **SkillCorner had revised the other seven**, all of them test matches: six in the NWSL and one in the WSL. Most player
+positions moved, typically by 0.2 to 0.7 m, and some events changed. Match sheets changed in 74 matches, almost all in birthdays, playing times and stadium details.
+The 50 planning matches have the same events and tracking as before, so nothing I chose from them is affected.
+
+**What I did:** switched to the revised files and reran everything. The definitions and the rules are the same. The report, the figures, the tool and `review_results.md` all use
+the revised files.
+
+**I had seen the new results before I decided to switch.** I switched because the revised files are what anyone downloading the data now gets. It doesn't help my result:
+the NWSL no longer meets the rule in `analysis_plan.md`.
+
+| Finding | Before | After | Interpretation changed? |
+|---|---|---|---|
+| Main result, NWSL | -2.5 [-4.9, -0.1] | -2.3 [-4.8, +0.1] | **Yes: now includes zero, so not confirmed** |
+| Main result, WSL | -4.2 [-7.0, -1.5] | -4.3 [-7.0, -1.6] | No: still confirmed |
+| Main result, both | -3.4 [-5.2, -1.6] | -3.4 [-5.2, -1.5] | No |
+| Boosted trees, NWSL | -3.8 [-6.4, -1.2] | -3.5 [-6.2, -0.9] | No |
+| Boosted trees, WSL | -6.2 [-9.2, -3.3] | -5.1 [-8.1, -2.1] | No |
+| Stricter version, NWSL | -2.0 [-4.6, +0.7] | -1.8 [-4.5, +0.9] | No: still includes zero |
+| Stricter version, WSL | -3.7 [-6.6, -0.8] | -3.7 [-6.6, -0.8] | No |
+| Within 3 m, NWSL | -5.4 [-8.4, -2.3] | -5.4 [-8.5, -2.4] | No |
+| Within 3 m, WSL | -5.8 [-8.7, -2.8] | -6.0 [-9.0, -3.0] | No |
+| 3 to 6 m short, through within 3 s, boosted trees, both | +3.1 [+0.2, +6.1] | +2.7 [-0.4, +5.7] | Weaker: now includes zero |
+| Best cut-off, resampled | -0.8 to 7.8 m | 0.7 to 6.3 m | No: still wide |
+| Too far away, NWSL | -3.9 [-11.3, +3.5] | -3.8 [-11.2, +3.7] | No |
+| Too far away, WSL | -11.7 [-20.3, -3.1] | -11.5 [-20.0, -2.9] | No: still the biggest problem |
+| Too far away, before she could arrive at 3 m/s, both | -4.8 [-10.3, +0.7] | -4.7 [-10.1, +0.8] | No |
+| Ground gained before, NWSL | +4.9 [+2.5, +7.3] | +5.4 [+3.0, +7.8] | No: same direction |
+
+There are now 139,100 measured passes (139,055 before) and 14,366 test cases (14,342 before). The NWSL's upper end moved by less than 0.2 points. That was enough to cross zero, which shows how
+close to the line it already was. The tables in sections 1 to 5 are left as they were written, with the old files. SkillCorner may revise more matches, so a later download
+can give slightly different numbers again.
