@@ -58,21 +58,26 @@ def ground_gained(reach: pd.DataFrame) -> None:
     print(f"   NWSL minus WSL: {describe(*difference(*leagues, 'through'))}")
 
 
+def percent_true(answers: pd.Series) -> str:
+    """How often the answer is yes, or N/A when there are no cases."""
+    return "N/A" if answers.empty else f"{100 * answers.mean():.0f}%"
+
+
 def describe_cases(passes: pd.DataFrame, reach: pd.DataFrame) -> None:
     print("2. Describing the cases")
     any_momentum = in_reach(decisions(passes, still=np.inf))
     for speed in (2, 3):
         moving = any_momentum[any_momentum["momentum"] >= speed]
-        print(f"   already closing at {speed} m/s or more: {100 * moving['go'].mean():.0f}% go")
+        print(f"   already closing at {speed} m/s or more: {percent_true(moving['go'])} go")
     print(
-        f"   uncommitted, in reach: {100 * reach['go'].mean():.0f}% go; "
+        f"   uncommitted, in reach: {percent_true(reach['go'])} go; "
         f"median flight {reach['flight'].median():.1f} s, gap {reach['gap'].median():.0f} m"
     )
     seen = passes[passes["gap"].between(*GAP) & passes["on_camera"]]
     miss = np.hypot(seen["aim_x"] - seen["spot_x"], seen["aim_y"] - seen["spot_y"])
     print(
         f"   aim to real receiving point, median {miss.median():.1f} m; "
-        f"on camera {100 * passes['on_camera'].mean():.0f}%"
+        f"on camera {percent_true(passes['on_camera'])}"
     )
     team_matches = reach.groupby(["match_id", "def_team_id"]).ngroups
     held = reach[~reach["go"]]
