@@ -50,12 +50,15 @@ cp .env.example .env                                   # then add your SkillCorn
 .venv/bin/python scripts/08_go_figures.py              # figures, last because they use all the tables
 ```
 
-The download is about 22 GB and takes several hours. It can be stopped and restarted. The other steps take minutes.
+The download is about 25 GB and takes a few hours. It can be stopped and restarted. The other steps take minutes.
 Tables go to `outputs/tables` and figures to `outputs/figures`.
 
 The report uses the 255 matches that had event data on December 16, 2026. SkillCorner was still adding matches then, so
 `--report` keeps to those 255, with the same 50 for planning and 205 for the test. `06_go_hold.py` stops if any of them
 is missing. A saved table is only reused while the code that made it is unchanged.
+
+The numbers come from the files SkillCorner served on December 30, 2026. It had revised seven of the matches by then
+(`corrections.md`, section 6). If it revises more, a later download can give slightly different numbers.
 
 | In the report | Made by | Output |
 |---|---|---|
@@ -78,7 +81,8 @@ confirmed. I wrote it using the 50 planning matches, before analyzing any other 
 
 **Written after.** `review_plan.md` is a second plan, for challenging the main result. Everything under it is
 exploratory. `review_results.md` has all of what it found, including what didn't work. `corrections.md` lists five
-mistakes I found in my own code, with the numbers before and after each fix.
+mistakes I found in my own code, with the numbers before and after each fix, and what changed when SkillCorner revised
+seven matches.
 
 | Shared code in `csas/` | What it does |
 |---|---|

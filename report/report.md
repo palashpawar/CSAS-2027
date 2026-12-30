@@ -3,7 +3,7 @@ title: "The Press That Never Happened: Evaluating Defensive Decisions Before the
 fontsize: 11pt
 indent: true
 abstract: |
-  Traditional pressing metrics overlook moments when a defender could have pressed but held. Using tracking data on 14,342 passes from 205 NWSL and WSL matches, this paper examines how the nearest defender's decision during ball travel relates to subsequent attacking progression. After adjusting for context, opponents advanced ten meters past the receiver within five seconds 2.5 percentage points less often in the NWSL and 4.2 points less often in the WSL when the defender closed down, although the NWSL interval includes zero under a stricter definition. In exploratory analysis, the difference exceeded five points in both leagues when the defender could theoretically have come within three meters of the receiver. Evidence of selection bias limits causal interpretation. These findings are translated into an interactive film-review tool that helps analysts flag and review overlooked pressing opportunities.
+  Traditional pressing metrics overlook moments when a defender could have pressed but held. Using tracking data on 14,366 passes from 205 NWSL and WSL matches, this paper examines how the nearest defender's decision during ball travel relates to subsequent attacking progression. After adjusting for context, opponents advanced ten meters past the receiver within five seconds 2.3 percentage points less often in the NWSL and 4.3 points less often in the WSL when the defender closed down, although the NWSL interval just includes zero. In exploratory analysis, the difference exceeded five points in both leagues when the defender could theoretically have come within three meters of the receiver. Evidence of selection bias limits causal interpretation. These findings are translated into an interactive film-review tool that helps analysts flag and review overlooked pressing opportunities.
 ---
 
 ## Introduction
@@ -22,20 +22,20 @@ Most pressing research starts from presses that happened. Some studies value pre
 
 ### Data and Definitions
 
-I used SkillCorner tracking and event data from 161 NWSL 2025 matches and 94 WSL 2024/25 matches, with 139,055 completed passes that could be measured.
+I used SkillCorner tracking and event data from 161 NWSL 2025 matches and 94 WSL 2024/25 matches, with 139,100 completed passes that could be measured.
 
 **Release** is when the passer's possession ends, and **touch** is when the receiver's begins. Each case is a completed open-play pass lasting 0.5 to 3 seconds. The nearest outfield defender was 3 to 20 meters away and *uncommitted*, moving less than 1 m/s toward or away from the receiver just before release.
 
 - **Go:** she closes at 2 m/s or more while the ball travels.
 - **Hold:** she closes at 1 m/s or less. Cases in between are excluded.
-- **In reach:** running at 5 m/s, she would be within 6 meters at the touch. About half of these defenders went.
+- **In reach:** running at 5 m/s, she would be within 6 meters at the touch. About half went.
 - **Played through:** within five seconds of the touch, and before losing the ball, the attack controls it at least 10 meters beyond where the receiver was heading.
 
 All of these are measured from where the receiver was *heading* at release because her later movement may respond to the defender. A pass in the air counts only once a teammate controls it.
 
 ### Adjusting for Context
 
-Defenders do not go at random, so I adjust for 22 variables, including distance, travel time, defensive movement, cover, the opponent left free, receiver movement, pass difficulty, and score. The main estimate is a linear regression,
+Defenders do not go at random, so the main estimate is a linear regression with 22 controls, including distance, travel time, cover, receiver movement, pass difficulty, and score:
 $$Y_i = \alpha + \beta\,\mathrm{Go}_i + \mathbf{X}_i^{\top}\boldsymbol{\gamma} + \varepsilon_i,$$
 where $Y_i$ is 1 if pass $i$ was played through and 0 otherwise, $\mathbf{X}_i$ holds the controls (some also squared), and $\beta$ is the reported gap. Standard errors are clustered by match. I repeat the estimate with a doubly robust method built on boosted trees, always fitted on other matches [9].
 
@@ -45,13 +45,13 @@ Every control is measured at release except the pass's time, speed, and height. 
 
 I chose every definition using 50 NWSL matches, recorded them with the hypotheses, and only then analyzed the 205 matches behind every result below (111 NWSL, 94 WSL). I had used the NWSL events, and tracking from two of these matches, for an earlier question.
 
-A league counted as confirmed if its adjusted interval was entirely below zero and the ground gained before the pass showed no gap in the same direction. The far defenders were a warning only, because they can still arrive within the five seconds. Everything added after these results, including Sections 4.3 and 4.4, is exploratory. Afterward, I also corrected a timing error that had counted some late progress, moving the combined gap from −4.1 to −3.4 (`corrections.md`).
+A league counted as confirmed if its adjusted interval was entirely below zero and the ground gained before the pass showed no gap in the same direction. The far defenders were a warning only, because they can still arrive within the five seconds. Everything added after these results, including Sections 4.3 and 4.4, is exploratory. Afterward, I also corrected a timing error that had counted some late progress, moving the combined gap from −4.1 to −3.4. SkillCorner then revised seven of the test matches, and every result here uses the revised files (`corrections.md`).
 
 ## Results
 
 ### Main Result
 
-In both leagues the attack played through less often when the defender went. Both meet the planned rule, the NWSL narrowly (Table 1).
+In both leagues the attack played through less often when the defender went (Table 1). The WSL meets the planned rule. The NWSL just misses it: its interval includes zero, though it passed before SkillCorner's revision ([−4.9, −0.1]).
 
 \begin{table}[H]
 \centering\small
@@ -64,55 +64,55 @@ In both leagues the attack played through less often when the defender went. Bot
 \midrule
 \multicolumn{5}{@{}l}{\textit{Planned}} \\
 \quad Raw, no adjustment & −1.8 & & −2.9 & \\
-\quad \textbf{Adjusted (main result)} & \textbf{−2.5} & \textbf{[−4.9, −0.1]} & \textbf{−4.2} & \textbf{[−7.0, −1.5]} \\
-\quad Boosted trees & −3.8 & [−6.4, −1.2] & −6.2 & [−9.2, −3.3] \\
-\quad Out of reach & +1.1 & [−3.8, +6.0] & −2.8 & [−8.7, +3.1] \\
-\quad Shot against, defending third & −1.8 & [−6.4, +2.8] & −0.1 & [−4.7, +4.5] \\
+\quad \textbf{Adjusted (main result)} & \textbf{−2.3} & \textbf{[−4.8, +0.1]} & \textbf{−4.3} & \textbf{[−7.0, −1.6]} \\
+\quad Boosted trees & −3.5 & [−6.2, −0.9] & −5.1 & [−8.1, −2.1] \\
+\quad Out of reach & +1.1 & [−3.8, +5.9] & −2.8 & [−8.7, +3.2] \\
+\quad Shot against, defending third & −2.0 & [−6.6, +2.6] & −0.5 & [−5.1, +4.0] \\
 \addlinespace
 \multicolumn{5}{@{}l}{\textit{Planned checks, should be near zero}} \\
-\quad Ground gained before the pass & +4.9 & [+2.5, +7.3] & +7.9 & [+5.1, +10.6] \\
-\quad Too far away to arrive & −3.9 & [−11.3, +3.5] & −11.7 & [−20.3, −3.1] \\
+\quad Ground gained before the pass & +5.4 & [+3.0, +7.8] & +7.9 & [+5.2, +10.7] \\
+\quad Too far away to arrive & −3.8 & [−11.2, +3.7] & −11.5 & [−20.0, −2.9] \\
 \addlinespace
 \multicolumn{5}{@{}l}{\textit{Exploratory}} \\
-\quad Stricter version & −2.0 & [−4.6, +0.7] & −3.7 & [−6.6, −0.8] \\
-\quad Could get within 3 m & −5.4 & [−8.4, −2.3] & −5.8 & [−8.7, −2.8] \\
+\quad Stricter version & −1.8 & [−4.5, +0.9] & −3.7 & [−6.6, −0.8] \\
+\quad Could get within 3 m & −5.4 & [−8.5, −2.4] & −6.0 & [−9.0, −3.0] \\
 \midrule
-Passes in reach & 7,333 & & 7,009 & \\
+Passes in reach & 7,343 & & 7,023 & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The gap is modest. A team holds in reach about 17 times a match on camera and is played through on about 6. Even if fully causal, always going would prevent less than one. Two hypotheses failed: I could not show fewer shots in the defending third or a smaller gap out of reach.
+The gap is modest. A team holds in reach about 17 times a match on camera and is played through on about 6. Even if fully causal, always going would prevent less than one. Two other hypotheses failed: I could not show fewer shots in the defending third or a smaller gap out of reach.
 
 ### Testing the Result
 
 **Other definitions.** The gap holds under most alternatives (Figure 2), including defender and receiver fixed effects, which give −3.0 [−4.9, −1.1] for the leagues combined. The main exception is the first three seconds, with no overall gap.
 
-**A stricter version.** Some holds were defenders backing off, and those who went were often already drifting toward the receiver, by 1.1 standard deviations. This version drops those holds and cases too close to register as going, and controls for how everyone was moving. I had committed to reducing the claim if either interval touched zero. The NWSL's does, so I stand behind the WSL result only, although the leagues may not differ (1.8 points [−1.8, +5.4]). Among defenders nearly standing still, the combined gap also includes zero (−1.8 [−4.3, +0.6]).
+**A stricter version.** Some holds were defenders backing off, and those who went were often already drifting toward the receiver, by 1.1 standard deviations. This version drops those holds and cases too close to register as going, and controls for how everyone was moving. I had committed to reducing the claim if either interval touched zero. The NWSL's does here too, so I stand behind the WSL result only, although the leagues may not differ (1.9 points [−1.7, +5.6]). Among defenders nearly standing still, the combined gap also includes zero (−1.9 [−4.3, +0.6]).
 
 ![Estimates with 95% intervals. The shaded band is the main result.](go2_checks.pdf){width=77%}
 
 **The two checks.** Neither came back at zero. When defenders went, the attack had more often just gained ground. This points the other way, so it passes the rule, and adjusting changes little.
 
-**The far defenders.** This is the most serious problem. If going worked by reaching the receiver early, defenders who could not arrive in time should show little gap. In the WSL they show a gap of −11.7 [−20.3, −3.1], larger than the main result, though imprecise. The estimate barely changes when I adjust for position (−10.3) or leave out defenders who would be in reach at 7 m/s (−10.5 [−22.8, +1.8], which now includes zero). This is the same league whose result I stand behind, so some or all of the main gap may reflect *when* defenders go, not what going achieves.
+**The far defenders.** This is the most serious problem. If going worked by reaching the receiver early, defenders who could not arrive in time should show little gap. In the WSL they show a gap of −11.5 [−20.0, −2.9], larger than the main result, though imprecise. The estimate barely changes when I adjust for position (−10.2) or leave out defenders who would be in reach at 7 m/s (−9.9 [−22.0, +2.2], which now includes zero). This is the same league whose result I stand behind, so some or all of the main gap may reflect *when* defenders go, not what going achieves.
 
-Two further results agree. I had committed to crediting the individual defender only if the gap was clearly larger up close than far away, which I could not show (−2.7 points [−8.2, +2.4]). By ten seconds after the touch, the gap is similar whether she could nearly arrive (−8.5) or was too far away (−9.0). I therefore report an association, not an effect.
+Two further results agree. I had committed to crediting the individual defender only if the gap was clearly larger up close than far away, which I could not show (−3.2 points [−8.7, +2.0]). By ten seconds after the touch, the gap is similar whether she could nearly arrive (−8.6) or was too far away (−8.7). I therefore report an association, not an effect.
 
 A hidden factor twice as strong as distance, the most influential control, would bring zero into the combined interval [11].
 
 ### How Close Is Close Enough
 
-Within reach, the closer she could get, the wider the gap (Figure 3). When she could get within 3 meters it exceeds 5 points in both leagues, and the stricter version barely moves it (−5.6 and −5.4). From 3 to 6 meters short, there is no gap over five seconds (+0.1 [−3.1, +3.3]), but within three seconds *more* attacks got past when she went (+6.3 points [+3.8, +8.9]), though boosted trees agree only in the NWSL.
+Within reach, the closer she could get, the wider the gap (Figure 3). When she could get within 3 meters it exceeds 5 points in both leagues, and the stricter version barely moves it (−5.6 and −5.6). From 3 to 6 meters short, there is no gap over five seconds (+0.5 [−2.7, +3.7]), but within three seconds *more* attacks got past when she went (+6.6 points [+4.1, +9.2]), though boosted trees clearly agree only in the NWSL.
 
 ![The adjusted gap by how close she could get, with a 95% band for both leagues together. Exploratory.](go3_distance.pdf){width=98%}
 
-**Three meters is a coaching heuristic, not a tested boundary.** I noticed it in these results, and in resampled matches the best cut-off ran from −0.8 meters (arriving early) to 7.8.
+**Three meters is a coaching heuristic, not a tested boundary.** I noticed it in these results, and in resampled matches the best cut-off ran from 0.7 to 6.3 meters short.
 
-As a sensitivity analysis, I estimated the 3-meter result 1,458 ways, varying speeds, cut-offs, controls, and the definition of played through. The combined gap was negative every time, with an interval entirely below zero in 1,449 versions (1,282 for the NWSL alone). The pattern does not hinge on one choice, but this is not independent validation: every version reuses the same matches.
+As a sensitivity analysis, I estimated the 3-meter result 1,458 ways, varying speeds, cut-offs, controls, and the definition of played through. The combined gap was negative every time, with an interval entirely below zero in 1,445 versions (1,245 for the NWSL alone). The pattern does not hinge on one choice, but this is not independent validation: every version reuses the same matches.
 
 ### Where the Attack Gets Through
 
-After the main result, I recorded a guess that going would open the space she left. I did not find it (Figure 4). When she went, her side dropped by 4.6 points [3.1, 6.1] and the other barely moved (+1.4 [−0.2, +3.0]). Split by her lane instead, far defenders show the same pattern, so she may not be the reason.
+After the main result, I recorded a guess that going would open the space she left. I did not find it (Figure 4). When she went, her side dropped by 4.5 points [3.0, 6.1] and the other barely moved (+1.4 [−0.2, +3.0]). Split by her lane instead, far defenders show the same pattern, so she may not be the reason.
 
 ![Where the attack got through, for defenders starting at least 2 m to one side. "Her side" is where she started, not the exact spot she left. Left: both leagues. Exploratory.](go4_side.pdf){width=84%}
 
@@ -154,12 +154,12 @@ Five meters per second is a yardstick. Defenders in this group who went closed a
 
 - **Movement, not intent.** The decision is inferred from how she moved.
 - **Completed passes on camera.** Balls won before the touch are missing, and so are the 26% of passes where either player was off camera.
-- **Travel time is not known at release.** Predicting it gives a similar gap (−4.6).
+- **Travel time is not known at release.** Predicting it gives a similar gap (−4.5).
 - **One season per league.** A test of the 3-meter pattern on new matches is written (`next_test.md`), but too few have been released.
 
 ## Conclusion
 
-Traditional pressing metrics count presses. They miss the decisions that never become recorded pressing events, and about half of the defenders compared held. Opponents played through less often when a defender closed down during ball travel, most clearly when she could nearly arrive, and I did not find the expected cost on the side she left. How much of this is the decision itself remains open, because the NWSL evidence is thin and the far defenders point to selection. The central contribution does not depend on that answer: tracking data can find the press that never happened, and a coach can then ask why she held.
+Traditional pressing metrics count presses. They miss the decisions that never become recorded pressing events, and about half of the defenders compared held. Opponents played through less often when a defender closed down during ball travel, most clearly when she could nearly arrive, and I did not find the expected cost on the side she left. How much of this is the decision itself remains open, because the NWSL result just missed its planned rule and the far defenders point to selection. The central contribution does not depend on that answer: tracking data can find the press that never happened, and a coach can then ask why she held.
 
 ## References {-}
 

@@ -174,6 +174,7 @@ def quotes() -> tuple[list[str], list[str]]:
     )
     phrases += [
         f"Raw, no adjustment & {number(nwsl['raw'])} & & {number(wsl['raw'])} & ",
+        f"Passes in reach & {nwsl['n']:,.0f} & & {wsl['n']:,.0f} & ",
         f"{-nwsl['effect']:.1f} percentage points less often in the NWSL and "
         f"{-wsl['effect']:.1f} points less often in the WSL",
         f"the attack played through {both['hold_rate']:.0f}\\% of the time",
@@ -202,7 +203,7 @@ def quotes() -> tuple[list[str], list[str]]:
         f"({number(late['effect'])} points {span(late)})",
         f"her side dropped by {-her['effect']:.1f} points [{-her['high']:.1f}, {-her['low']:.1f}]",
         f"({number(strict['NWSL'])} and {number(strict['WSL'])})",
-        f"from {number(cutoff['low'])} meters (arriving early) to {cutoff['high']:.1f}.",
+        f"best cut-off ran from {cutoff['low']:.1f} to {cutoff['high']:.1f} meters short.",
         f"about {pace['speed']:.1f} m/s",
         f"typically {pace['left_m']:.0f} meters away",
         f"({number(contrast['effect'])} points {span(contrast)})",
@@ -212,6 +213,7 @@ def quotes() -> tuple[list[str], list[str]]:
 
     # Definitions, players and the 1,458 versions
     predicted = definitions.loc[("Travel time predicted at release", "Both"), "effect"]
+    still = definitions.loc[("Slower than 1.5 m/s in any direction", "Both")]
     drift = read("review_balance", "group", "control").loc[("main", "toward_aim"), "raw"]
     same_players = players.loc[("main result: same defender, same receiver", "Both")]
     position = players.loc[("too far away: position", "WSL"), "effect"]
@@ -221,6 +223,7 @@ def quotes() -> tuple[list[str], list[str]]:
     whole = choices["high"].apply(lambda highs: (highs < 0).sum())
     phrases += [
         f"similar gap ({number(predicted)})",
+        f"also includes zero ({estimate(still)})",
         f"by {drift:.1f} standard deviations",
         f"which give {estimate(same_players)}",
         f"adjust for position ({number(position)})",
