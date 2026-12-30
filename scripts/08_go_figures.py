@@ -282,7 +282,7 @@ def check_groups() -> list[tuple]:
                     "main result: same defender, same receiver"
                 ],
                 "Overlap weights": review["overlap"].loc["main: overlap-weighted"],
-                "Pass time predicted at release": definitions.loc[
+                "Predicted pass time": definitions.loc[
                     "Travel time predicted at release"
                 ],
                 "Could get within 3 m": variant("In reach means 3 m or less short"),
