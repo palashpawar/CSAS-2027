@@ -49,6 +49,7 @@ html = html.replace("</head>", f"<style>{CROP}</style><script>localStorage.setIt
 SEEN = "<script>document.body.dataset.seen = [...document.querySelectorAll('main *')].filter(e => e.getClientRects().length).flatMap(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data.trim())).filter(Boolean).join(' ')</script></body>"
 html = html.replace("</body>", SEEN)
 assert SEEN in html
+(ROOT / "outputs/figures").mkdir(parents=True, exist_ok=True)
 # inside outputs/ because Ubuntu's Chromium can't use /tmp; Windows can hold on to the browser's files
 with tempfile.TemporaryDirectory(dir=ROOT / "outputs", ignore_cleanup_errors=True) as tmp:
     page, shot = Path(tmp) / "tool.html", Path(tmp) / "shot.png"
