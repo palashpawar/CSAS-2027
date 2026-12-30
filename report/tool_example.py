@@ -49,7 +49,8 @@ html = html.replace("</head>", f"<style>{CROP}</style><script>localStorage.setIt
 SEEN = "<script>document.body.dataset.seen = [...document.querySelectorAll('main *')].filter(e => e.getClientRects().length).flatMap(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data.trim())).filter(Boolean).join(' ')</script></body>"
 html = html.replace("</body>", SEEN)
 assert SEEN in html
-with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # Windows can hold on to the browser's files
+# inside outputs/ because Ubuntu's Chromium can't use /tmp; Windows can hold on to the browser's files
+with tempfile.TemporaryDirectory(dir=ROOT / "outputs", ignore_cleanup_errors=True) as tmp:
     page, shot = Path(tmp) / "tool.html", Path(tmp) / "shot.png"
     page.write_text(html, encoding="utf-8")
     look = [find_browser(), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2.5", "--window-size=900,1100", "--blink-settings=preferredColorScheme=1", f"--user-data-dir={tmp}/profile"]
