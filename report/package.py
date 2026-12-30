@@ -67,14 +67,17 @@ def write_previews() -> None:
 
 
 def report_for_print() -> str:
-    """report.md with the original figures instead of the PNG copies, at their printed widths."""
+    """report.md as the PDF needs it: the original figures at their printed widths, and what GitHub
+    can't show, which report.md keeps in <!-- PDF ... --> comments. The Markdown tables go."""
     text = (REPORT / "report.md").read_text(encoding="utf-8")
-    for figure, width in PRINTED.items():
-        link = f"({preview(figure)})"
-        if text.count(link) != 1:
-            sys.exit(f"report.md should link {preview(figure)} exactly once")
-        text = text.replace(link, f"({figure}){{width={width}%}}")
-    return text
+    for number, (figure, width) in enumerate(PRINTED.items(), 1):
+        shown = rf"!\[.*\]\({preview(figure)}\)\n\n\*\*Figure {number}\.\*\* (.+)"
+        printed = rf"![\1]({figure}){{width={width}%}}"
+        text, found = re.subn(shown, printed, text)
+        if found != 1:
+            sys.exit(f"report.md should show {preview(figure)} once, with its caption below")
+    text = re.sub(r"\*\*Table \d\.\*\* .+\n\n(\|.+\n)+\n", "", text)
+    return re.sub(r"<!-- PDF\s(.*?)\s-->", r"\1", text, flags=re.S)
 
 
 def build_pdf(target: Path, *options: str) -> None:
@@ -278,9 +281,28 @@ def quotes() -> tuple[list[str], list[str]]:
     return phrases, broken
 
 
+def table_problems() -> list[str]:
+    """report.md has each table twice, in LaTeX for the PDF and in Markdown for GitHub."""
+    text = (REPORT / "report.md").read_text(encoding="utf-8")
+
+    def rows(lines: list[str], separator: str) -> list[list[str]]:
+        """The labeled rows, as plain text."""
+        cells = [
+            [re.sub(r"\\quad|\\textbf|[{}*]", "", cell).strip() for cell in line.split(separator)]
+            for line in lines
+        ]
+        return [row for row in cells if row[0].strip("-") and any(row[1:])]
+
+    latex = rows(re.findall(r"^(.+&.*)\\\\$", text, re.M), "&")
+    latex += [[caption.replace("\\%", "%")] for caption in re.findall(r"\\caption{(.+)}", text)]
+    markdown = rows(re.findall(r"^\|(.+)\|$", text, re.M), "|")
+    markdown += [[caption] for caption in re.findall(r"\*\*Table \d\.\*\* (.+)", text)]
+    return [] if latex == markdown else ["the two copies of a table in report.md don't match"]
+
+
 def number_problems() -> list[str]:
     phrases, broken = quotes()
-    report = (REPORT / "report.md").read_text(encoding="utf-8")
+    report = report_for_print()
     report = re.sub(r"\\textbf{([^}]*)}", r"\1", report)
     missing = [phrase for phrase in phrases if phrase not in report]
     return broken + [f"the report doesn't say what the tables say: {phrase}" for phrase in missing]
@@ -305,7 +327,11 @@ def main() -> None:
     files["report.pdf"] = PDF.read_bytes()
 
     problems = (
-        length_problems(text, words) + leaks(files, text) + tool_problems() + number_problems()
+        length_problems(text, words)
+        + leaks(files, text)
+        + tool_problems()
+        + table_problems()
+        + number_problems()
     )
     if problems:
         sys.exit("NOT PACKAGED:\n  " + "\n  ".join(problems))
