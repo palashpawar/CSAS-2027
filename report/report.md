@@ -12,7 +12,7 @@ A pass is on its way to an opponent. The nearest defender is about seven meters 
 
 FIFA's training site tells the first defender to "anticipate and engage as the ball is travelling" [1]. Going has a cost, because it opens the space she leaves (Figure 1). If she holds, a pressing count records nothing at that moment. When a defender could close down an opponent before the first touch, what happens when she goes, compared with when she holds?
 
-![The same moment, two decisions. White circles are attackers. Drawn by hand.](go1_decision.pdf){width=98%}
+![The same moment, two decisions. White circles are attackers. Illustration, not a real play.](go1_decision.pdf){width=98%}
 
 ## Related Work
 
@@ -36,10 +36,8 @@ All of these are measured from where the receiver was *heading* at release becau
 ### Adjusting for Context
 
 Defenders do not go at random, so I adjust for 22 variables, including distance, travel time, defensive movement, cover, the opponent left free, receiver movement, pass difficulty, and score. The main estimate is a linear regression,
-
 $$Y_i = \alpha + \beta\,\mathrm{Go}_i + \mathbf{X}_i^{\top}\boldsymbol{\gamma} + \varepsilon_i,$$
-
-\noindent where $Y_i$ is 1 if pass $i$ was played through and 0 otherwise, $\mathbf{X}_i$ holds the controls (some also squared), and $\beta$ is the reported gap. Standard errors are clustered by match. I repeat the estimate with a doubly robust method built on boosted trees, always fitted on other matches [9].
+where $Y_i$ is 1 if pass $i$ was played through and 0 otherwise, $\mathbf{X}_i$ holds the controls (some also squared), and $\beta$ is the reported gap. Standard errors are clustered by match. I repeat the estimate with a doubly robust method built on boosted trees, always fitted on other matches [9].
 
 Every control is measured at release except the pass's time, speed, and height. Unrecorded factors, such as a coach's instructions, could bias the comparison, so two planned checks should be near zero if it is fair [10]: whether the attack gained 10 meters in the five seconds *before* the pass, and the same gap for defenders 16 to 35 meters away who would finish more than 8 meters short.
 

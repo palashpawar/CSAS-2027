@@ -1,5 +1,5 @@
 """The report's figures 1 to 4, drawn only from the aggregate tables that 06 and 12 write. The pitch
-scenes in figures 1 and 4 are illustrations drawn by hand, not frames of the tracking data.
+scenes in figures 1 and 4 are illustrations, not frames of the tracking data.
 
 Usage: .venv/bin/python scripts/08_go_figures.py   (after 06 and 12)
 Writes go1_decision, go2_checks, go3_distance and go4_side to outputs/figures, as .pdf and .png.

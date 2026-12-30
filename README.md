@@ -61,7 +61,7 @@ is missing. A saved table is only reused while the code that made it is unchange
 |---|---|---|
 | Table 1 | `06`, and `12` for the exploratory rows | `go_tests.csv`, `review_definitions.csv`, `review_danger.csv` |
 | Table 2 | arithmetic: 3 m + 5 m/s x pass time | |
-| Figure 1, drawn by hand with typical distances | `12`, `08` | `review_pace.csv`, `go1_decision.pdf` |
+| Figure 1, an illustration with typical distances | `12`, `08` | `review_pace.csv`, `go1_decision.pdf` |
 | Figure 2 | `06`, `12`, `08` | `go2_checks.pdf` |
 | Figure 3, and the curve in the tool | `12`, `08` | `review_curve.csv`, `go3_distance.pdf` |
 | Figure 4 | `12`, `08` | `review_followups.csv`, `review_side_rates.csv`, `go4_side.pdf` |
@@ -116,4 +116,4 @@ build the PDF and the ZIP) and the earlier question's code, listed in `earlier_p
 ## Data handling
 
 No challenge data is included. Downloads and single-pass tables go to `data/`, which is git-ignored. `outputs/tables`
-holds league and team summaries only, and the pitch scenes in the report are drawn by hand.
+holds league and team summaries only, and the pitch scenes in the report are illustrations, not real plays.

@@ -12,4 +12,6 @@
 \setlength{\parindent}{1.3em}\setlength{\parskip}{0pt}\linespread{1.0}
 \setlist{itemsep=0.1em,topsep=0.35em,parsep=0pt}
 \floatplacement{figure}{!htb}\renewcommand{\topfraction}{0.85}\renewcommand{\textfraction}{0.1}\renewcommand{\floatpagefraction}{0.8}
+% The same space above and below an equation, however short the line before it is.
+\AtBeginDocument{\abovedisplayshortskip=\abovedisplayskip\belowdisplayshortskip=\belowdisplayskip}
 \AtBeginDocument{\hypersetup{pdfauthor={},pdfcreator={},pdfproducer={}}}
