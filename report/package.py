@@ -2,11 +2,13 @@
 
 Usage: .venv/bin/python report/package.py   (needs pandoc, xelatex and Ghostscript; not in the ZIP
 itself)
-Writes submission/report.pdf and submission/csas2027.zip.
+Writes submission/report.pdf and submission/csas2027.zip, and the PNG figures in report/figures that
+GitHub shows.
 """
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +23,14 @@ REPORT, SUBMISSION = ROOT / "report", ROOT / "submission"
 TABLES, FIGURES = ROOT / "outputs/tables", ROOT / "outputs/figures"
 PDF, ZIP = SUBMISSION / "report.pdf", SUBMISSION / "csas2027.zip"
 WORD_LIMIT = 3000
+# The figures as printed, from outputs/figures, and their width on the page in percent.
+PRINTED = {
+    "go1_decision.pdf": 98,
+    "go2_checks.pdf": 77,
+    "go3_distance.pdf": 98,
+    "go4_side.pdf": 84,
+    "go5_tool.png": 98,
+}
 CODE = """
 README.md requirements.txt .env.example matches_used.json
 analysis_plan.md review_plan.md review_results.md corrections.md next_test.md
@@ -38,11 +48,40 @@ tests/test_outcomes.py tests/test_go_hold.py tool/go_or_hold.html
 NAMES = ["palash", "pawar", "utexas", "/Users/", "texas", "longhorn", "claude", "anthropic"]
 
 
+def preview(figure: str) -> str:
+    """Where report.md finds the PNG copy of a figure."""
+    return f"figures/{Path(figure).stem}.png"
+
+
+def write_previews() -> None:
+    """PNG copies of the figures, because GitHub can't show a PDF inside a page."""
+    (REPORT / "figures").mkdir(exist_ok=True)
+    for figure in PRINTED:
+        original, copy = FIGURES / figure, REPORT / preview(figure)
+        if original.suffix == ".png":
+            shutil.copyfile(original, copy)
+            continue
+        command = ["gs", "-q", "-sDEVICE=png16m", "-r300", "-dTextAlphaBits=4"]
+        command += ["-dGraphicsAlphaBits=4", "-o", str(copy), str(original)]
+        subprocess.run(command, check=True)
+
+
+def report_for_print() -> str:
+    """report.md with the original figures instead of the PNG copies, at their printed widths."""
+    text = (REPORT / "report.md").read_text(encoding="utf-8")
+    for figure, width in PRINTED.items():
+        link = f"({preview(figure)})"
+        if text.count(link) != 1:
+            sys.exit(f"report.md should link {preview(figure)} exactly once")
+        text = text.replace(link, f"({figure}){{width={width}%}}")
+    return text
+
+
 def build_pdf(target: Path, *options: str) -> None:
-    command = ["pandoc", "report.md", "-o", str(target), "--pdf-engine=xelatex"]
+    command = ["pandoc", "--from=markdown", "-o", str(target), "--pdf-engine=xelatex"]
     command += ["--resource-path=.:../outputs/figures", "-H", "header.tex"]
     command += ["--shift-heading-level-by=-1", "--number-sections", *options]
-    subprocess.run(command, cwd=REPORT, check=True)
+    subprocess.run(command, cwd=REPORT, check=True, input=report_for_print().encode("utf-8"))
 
 
 def text_of_report() -> str:
@@ -256,6 +295,7 @@ def write_zip(files: dict[str, bytes]) -> None:
 
 def main() -> None:
     SUBMISSION.mkdir(exist_ok=True)
+    write_previews()
     build_pdf(PDF)
     text = text_of_report()
     # Figure 5 is a picture, so its words can't be read back from the page.

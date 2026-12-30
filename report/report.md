@@ -12,7 +12,7 @@ A pass is on its way to an opponent. The nearest defender is about seven meters 
 
 FIFA's training site tells the first defender to "anticipate and engage as the ball is travelling" [1]. Going has a cost, because it opens the space she leaves (Figure 1). If she holds, a pressing count records nothing at that moment. When a defender could close down an opponent before the first touch, what happens when she goes, compared with when she holds?
 
-![The same moment, two decisions. White circles are attackers. Illustration, not a real play.](go1_decision.pdf){width=98%}
+![The same moment, two decisions. White circles are attackers. Illustration, not a real play.](figures/go1_decision.png)
 
 ## Related Work
 
@@ -90,7 +90,7 @@ The gap is modest. A team holds in reach about 17 times a match on camera and is
 
 **A stricter version.** Some holds were defenders backing off, and those who went were often already drifting toward the receiver, by 1.1 standard deviations. This version drops those holds and cases too close to register as going, and controls for how everyone was moving. I had committed to reducing the claim if either interval touched zero. The NWSL's does here too, so I stand behind the WSL result only, although the leagues may not differ (1.9 points [−1.7, +5.6]). Among defenders nearly standing still, the combined gap also includes zero (−1.9 [−4.3, +0.6]).
 
-![Estimates with 95% intervals. The shaded band is the main result.](go2_checks.pdf){width=77%}
+![Estimates with 95% intervals. The shaded band is the main result.](figures/go2_checks.png)
 
 **The two checks.** Neither came back at zero. When defenders went, the attack had more often just gained ground. This points the other way, so it passes the rule, and adjusting changes little.
 
@@ -104,7 +104,7 @@ A hidden factor twice as strong as distance, the most influential control, would
 
 Within reach, the closer she could get, the wider the gap (Figure 3). When she could get within 3 meters it exceeds 5 points in both leagues, and the stricter version barely moves it (−5.6 and −5.6). From 3 to 6 meters short, there is no gap over five seconds (+0.5 [−2.7, +3.7]), but within three seconds *more* attacks got past when she went (+6.6 points [+4.1, +9.2]), though boosted trees clearly agree only in the NWSL.
 
-![The adjusted gap by how close she could get, with a 95% band for both leagues together. Exploratory.](go3_distance.pdf){width=98%}
+![The adjusted gap by how close she could get, with a 95% band for both leagues together. Exploratory.](figures/go3_distance.png)
 
 **Three meters is a coaching heuristic, not a tested boundary.** I noticed it in these results, and in resampled matches the best cut-off ran from 0.7 to 6.3 meters short.
 
@@ -114,7 +114,7 @@ As a sensitivity analysis, I estimated the 3-meter result 1,458 ways, varying sp
 
 After the main result, I recorded a guess that going would open the space she left. I did not find it (Figure 4). When she went, her side dropped by 4.5 points [3.0, 6.1] and the other barely moved (+1.4 [−0.2, +3.0]). Split by her lane instead, far defenders show the same pattern, so she may not be the reason.
 
-![Where the attack got through, for defenders starting at least 2 m to one side. "Her side" is where she started, not the exact spot she left. Left: both leagues. Exploratory.](go4_side.pdf){width=84%}
+![Where the attack got through, for defenders starting at least 2 m to one side. "Her side" is where she started, not the exact spot she left. Left: both leagues. Exploratory.](figures/go4_side.png)
 
 ## Practical Application
 
@@ -142,7 +142,7 @@ Five meters per second is a yardstick. Defenders in this group who went closed a
 2. If she could have come within 3 meters but held, log the clip. Expect about 11 per team per match.
 3. Play five seconds. Note whether the attack got 10 meters past the receiver, and on which side. Look for a side that repeatedly gives way.
 
-![The film-review tool with three made-up clips (abridged).](go5_tool.png){width=98%}
+![The film-review tool with three made-up clips (abridged).](figures/go5_tool.png)
 
 **Why review holds if the true effect may be zero?** The far-defender result allows for that, but the value of review does not rest on the effect. An overlooked opportunity here means that a defender *could* have arrived, not that she *should* have gone. Timing and distance are enough to find such moments, which pressing counts omit. A coach can then judge each hold against the team's own plan: whether she saw the trigger, had cover, started in the right place, or held on purpose. The estimates suggest which clips to watch first, not which decision was right. Turning holds into presses may not help, and I have not tested whether this review improves results.
 
